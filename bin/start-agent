@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# sobe rede + agente numa sessao tmux, sem proot
+set -uo pipefail
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+PASTA="${1:-${TURKI_WORK:-$HOME/work}}"
+mkdir -p "$PASTA"
+"$PREFIX/bin/turki" net on || true
+cd "$PASTA" || exit 1
+if tmux has-session -t agent 2>/dev/null; then
+    exec tmux attach -t agent
+fi
+tmux new-session -d -s agent -c "$PASTA" "opencode ."
+tmux new-window -t agent -n shell -c "$PASTA"
+tmux select-window -t agent:0
+exec tmux attach -t agent

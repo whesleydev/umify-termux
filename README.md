@@ -1,0 +1,128 @@
+# umify-termux
+
+Sistema bruto de agente dentro do Termux. Sem proot, sem rootfs, sem sandbox: os binários rodam nativos no bionic do Android, com acesso real ao sistema de arquivos, à rede e ao armazenamento compartilhado.
+
+É o irmão de linha de comando do app Umify. O app empacota tudo em proot porque precisa ser um APK fechado. Aqui não existe essa necessidade — o Termux já é o ambiente. Então nada é emulado, nada é copiado, nada é bloqueado.
+
+## O que vem
+
+| ferramenta | versão | função |
+|---|---|---|
+| bash | 5.2 | shell principal |
+| zsh | 5.9 | shell padrão com histórico compartilhado |
+| node | 22+ | runtime js |
+| npm / pnpm | — | gerenciadores de pacote |
+| opencode | última | agente completo (tui, `web`, `run`) |
+| gemini cli | última | agente do google por linha de comando |
+| python | 3.12 | stdlib completa (ssl, sqlite3) |
+| git | — | versionamento |
+| tmux | 3.4 | sessões persistentes |
+| fzf / rg / fd | — | busca |
+| tor | 0.4.9 | socks 9050 |
+| privoxy | — | http 8118 sobre o tor |
+| proxychains-ng | — | túnel por comando |
+| turki | — | comando único que junta tudo |
+
+## Instalação
+
+No Termux (F-Droid ou GitHub, nunca a versão da Play Store):
+
+```bash
+pkg install -y git
+git clone https://github.com/whesleydev/umify-termux
+cd umify-termux
+bash install.sh
+```
+
+O instalador:
+
+1. atualiza os pacotes e instala a base (compilador, curl, git, python, node, tmux, zsh, fzf, rg, fd)
+2. instala tor, privoxy e proxychains
+3. baixa o opencode como binário estático musl (roda direto no Android, sem glibc)
+4. instala o gemini cli via npm
+5. escreve as configurações de tor, privoxy e proxychains
+6. instala `turki`, `start-agent`, `agent-net`, `turki-verify`, `turki-rotate`
+7. configura o zsh e roda a verificação
+
+Se `pkg update` travar no espelho, rode `termux-change-repo` e escolha outro.
+
+## Uso
+
+```bash
+turki verify            # confere o ambiente inteiro, com a saída real de cada passo
+turki net on            # sobe tor + privoxy e espera o circuito
+turki net rotate        # pede circuito novo (newnym)
+turki net status        # mostra portas e o ip de saída
+turki agent             # abre o opencode em tmux no workspace
+turki web               # sobe o opencode web em 127.0.0.1:4096
+turki run "refatora isso"   # opencode run, sem tui
+turki gemini "explica isso" # gemini cli direto
+turki chat              # conversa no terminal
+turki deepseek login    # guarda o token da conta do chat
+turki doctor            # disco, dns, rede, processos
+turki update            # atualiza pacotes, opencode, gemini, pnpm
+```
+
+### Chat do DeepSeek sem chave de api
+
+O `turki chat` fala com o **chat** do DeepSeek usando a sessão da sua conta, não com a API paga.
+
+```bash
+turki deepseek login
+# cole o token: chat.deepseek.com → F12 → Application → Local Storage → userToken
+turki deepseek status
+turki chat "quem descobriu o brasil"
+```
+
+O script cria a sessão de chat, pede o desafio de prova de trabalho, resolve com sha3-256 e lê a resposta em streaming (SSE), imprimindo os pedaços conforme chegam. `--think` mostra o raciocínio no stderr, `--debug` imprime o desafio e a solução, `--session <id>` continua uma conversa.
+
+Se o site mudar o esquema da prova, `--debug` mostra o desafio cru e o `--pow exact|prefix` alterna o modo de comparação. Nada é escondido atrás de "instalado com sucesso".
+
+### Rede
+
+`turki net on` sobe o tor e espera a 9050 abrir de verdade, então o privoxy em 8118. A partir daí:
+
+```bash
+agent-net on                        # exporta http_proxy/https_proxy na sessão
+agent-net run curl https://ipinfo.io # um comando só, via proxychains
+turki net rotate                    # circuito novo
+```
+
+## Estrutura
+
+```
+install.sh              bootstrap completo
+bin/turki               comando único (chat, agent, web, net, deepseek, verify, doctor)
+bin/start-agent         rede + opencode numa sessão tmux
+bin/agent-net           proxy para a sessão ou por comando
+scripts/deepseek-chat.mjs   ponte com o chat do deepseek (sessão da conta, SSE)
+scripts/verify.sh       verificação com saída real por etapa
+scripts/tor-rotate.sh   newnym pelo control port
+```
+
+## Diferença em relação ao app
+
+| | app Umify | umify-termux |
+|---|---|---|
+| ambiente | proot + rootfs alpine | nativo no bionic |
+| acesso ao sistema | limitado ao rootfs | total |
+| tamanho | ~294 MB | ~200 MB de pacotes |
+| terminal | dentro do app | o próprio Termux |
+| ferramentas | as embutidas no rootfs | qualquer coisa que o `pkg` instalar |
+| agente | opencode web em WebView | opencode tui, web ou run |
+
+## Problemas comuns
+
+**`pkg update` falha no espelho** — `termux-change-repo`, escolha um espelho próximo.
+
+**tor não abre a 9050** — veja `$PREFIX/var/log/tor/notices.log`. Em rede móvel com CGNAT o bootstrap pode demorar; espere até 60 s.
+
+**privoxy recusa iniciar** — `privoxy --config-test $PREFIX/etc/privoxy/config` mostra a linha do erro.
+
+**opencode não executa** — confirme a arquitetura (`uname -m` deve ser `aarch64`) e baixe de novo com `turki update`.
+
+**sem permissão de arquivos** — `termux-setup-storage` e aceite o diálogo do Android.
+
+## Licença
+
+MIT.

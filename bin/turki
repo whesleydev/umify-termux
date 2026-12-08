@@ -1,0 +1,162 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# turki · comando unico do sistema bruto
+set -uo pipefail
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+CFG="$HOME/.config/turki"
+CHAT="$PREFIX/lib/turki-deepseek.mjs"
+WORK="${TURKI_WORK:-$HOME/work}"
+
+azul() { printf '\033[38;5;39m%s\033[0m\n' "$*"; }
+cinza() { printf '\033[38;5;244m%s\033[0m\n' "$*"; }
+ok() { printf '\033[38;5;42m  ok  \033[0m%s\n' "$*"; }
+erro() { printf '\033[38;5;203m  !!  \033[0m%s\n' "$*"; }
+
+ajuda() {
+    cat <<'TXT'
+turki — sistema bruto no termux
+
+  turki chat [mensagem]        conversa; sem mensagem abre modo interativo
+  turki agent [pasta]          abre o opencode em tmux no workspace
+  turki web [pasta]            sobe o opencode web e mostra a url local
+  turki run <mensagem>         opencode run direto, sem tui
+  turki gemini [mensagem]      gemini cli direto
+  turki net on|off|status|rotate
+  turki deepseek login|status|limpar
+  turki verify                 confere o ambiente inteiro
+  turki doctor                 diagnostico rapido (rede, disco, dns)
+  turki update                 atualiza pacotes, opencode, gemini, turki
+  turki where                  mostra os caminhos usados
+
+sem proot, sem sandbox: tudo nativo, com acesso real ao sistema.
+TXT
+}
+
+precisa() { command -v "$1" >/dev/null 2>&1; }
+
+net() {
+    case "${1:-status}" in
+        on)
+            if ! pgrep -f "tor -f" >/dev/null 2>&1 && ! pgrep -x tor >/dev/null 2>&1; then
+                tor -f "$PREFIX/etc/tor/torrc" >/dev/null 2>&1 &
+                sleep 2
+            fi
+            if ! pgrep -x privoxy >/dev/null 2>&1; then
+                privoxy "$PREFIX/etc/privoxy/config" >/dev/null 2>&1 &
+                sleep 1
+            fi
+            azul "esperando o circuito do tor…"
+            for i in $(seq 1 40); do
+                if (exec 3<>/dev/tcp/127.0.0.1/9050) 2>/dev/null; then
+                    exec 3<&- 3>&-
+                    ok "socks 127.0.0.1:9050 · http 127.0.0.1:8118"
+                    return 0
+                fi
+                sleep 1
+            done
+            erro "tor nao abriu a 9050. veja $PREFIX/var/log/tor/notices.log"
+            ;;
+        off)
+            pkill -x privoxy >/dev/null 2>&1
+            pkill -x tor >/dev/null 2>&1
+            ok "tor e privoxy parados"
+            ;;
+        rotate)
+            "$PREFIX/bin/turki-rotate"
+            ;;
+        status)
+            if (exec 3<>/dev/tcp/127.0.0.1/9050) 2>/dev/null; then ok "socks ativo 9050"; else cinza "socks parado"; fi
+            if (exec 3<>/dev/tcp/127.0.0.1/8118) 2>/dev/null; then ok "http ativo 8118"; else cinza "http parado"; fi
+            IP=$(curl -s --max-time 12 --socks5-hostname 127.0.0.1:9050 https://api.ipify.org 2>/dev/null)
+            [ -n "$IP" ] && ok "ip de saida: $IP" || cinza "sem ip de saida (tor parado?)"
+            ;;
+        *) ajuda ;;
+    esac
+}
+
+deepseek() {
+    case "${1:-status}" in
+        login)
+            printf 'cole o token da conta do chat.deepseek.com: '
+            read -rs TOKEN
+            echo
+            if [ -z "${TOKEN:-}" ]; then erro "vazio"; return 1; fi
+            mkdir -p "$CFG"; chmod 700 "$CFG"
+            printf '{"token":"%s"}\n' "$TOKEN" > "$CFG/deepseek.json"
+            chmod 600 "$CFG/deepseek.json"
+            ok "token guardado em $CFG/deepseek.json"
+            cinza "pegue em: chat.deepseek.com → F12 → Application → Local Storage → userToken"
+            ;;
+        status)
+            if [ -s "$CFG/deepseek.json" ]; then ok "token presente"; node "$CHAT" --status; else cinza "sem token"; fi
+            ;;
+        limpar)
+            rm -f "$CFG/deepseek.json"; ok "token apagado"
+            ;;
+        *) ajuda ;;
+    esac
+}
+
+chat() {
+    if [ $# -gt 0 ]; then
+        node "$CHAT" "$*"
+        return
+    fi
+    azul "turki chat · vazio para sair"
+    while true; do
+        printf '\033[38;5;42m❯\033[0m '
+        IFS= read -r LINHA || break
+        [ -z "$LINHA" ] && break
+        [ "$LINHA" = "sair" ] && break
+        node "$CHAT" "$LINHA"
+        echo
+    done
+}
+
+case "${1:-ajuda}" in
+    chat) shift; chat "$@" ;;
+    agent)
+        shift
+        PASTA="${1:-$WORK}"; mkdir -p "$PASTA"
+        if ! precisa tmux; then erro "instale tmux: pkg install tmux"; exit 1; fi
+        cd "$PASTA" || exit 1
+        tmux new-session -A -s agent "opencode ." 2>/dev/null || opencode .
+        ;;
+    web)
+        shift
+        PASTA="${1:-$WORK}"; mkdir -p "$PASTA"
+        cd "$PASTA" || exit 1
+        azul "opencode web em http://127.0.0.1:4096"
+        opencode web --hostname 127.0.0.1 --port 4096
+        ;;
+    run) shift; cd "$WORK" 2>/dev/null || cd "$HOME"; opencode run "$@" ;;
+    gemini) shift; cd "$WORK" 2>/dev/null || cd "$HOME"; gemini "$@" ;;
+    net) shift; net "$@" ;;
+    deepseek) shift; deepseek "$@" ;;
+    verify) "$PREFIX/bin/turki-verify" ;;
+    rotate) "$PREFIX/bin/turki-rotate" ;;
+    where)
+        echo "PREFIX   $PREFIX"
+        echo "WORK     $WORK"
+        echo "config   $CFG"
+        echo "chat     $CHAT"
+        command -v opencode gemini node pnpm tor privoxy tmux zsh rg fd 2>/dev/null
+        ;;
+    doctor)
+        azul "diagnostico"
+        cinza "disco:"; df -h "$HOME" 2>/dev/null | tail -2
+        cinza "dns:"; getprop net.dns1 2>/dev/null; cat /etc/resolv.conf 2>/dev/null | head -3
+        cinza "rede:"; curl -s --max-time 8 -o /dev/null -w 'ipify %{http_code} %{time_total}s\n' https://api.ipify.org || erro "sem rede"
+        cinza "processos:"; ps -A -o pid,comm 2>/dev/null | grep -E 'tor|privoxy|opencode|node' | head -8
+        ;;
+    update)
+        pkg update -y && pkg upgrade -y
+        npm install -g pnpm @google/gemini-cli >/dev/null 2>&1 && ok "npm globais atualizados"
+        VER="$(curl -fsSL https://registry.npmjs.org/opencode-linux-arm64-musl/latest | jq -r .version)"
+        TMP="$(mktemp -d)"
+        curl -fsSL "https://registry.npmjs.org/opencode-linux-arm64-musl/-/opencode-linux-arm64-musl-$VER.tgz" | tar xz -C "$TMP"
+        install -m755 "$TMP/package/bin/opencode" "$PREFIX/bin/opencode" && ok "opencode $VER"
+        rm -rf "$TMP"
+        ;;
+    ajuda|help|-h|--help|"") ajuda ;;
+    *) erro "comando desconhecido: $1"; ajuda ;;
+esac
