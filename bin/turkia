@@ -22,6 +22,7 @@ C0=$'\033[0m'; B=$'\033[1m'; D=$'\033[2;37m'
 CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'
 
 # limite do plano gratuito: gira o IP e retoma
+PAT_REDE='ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|socket connection was closed|socket hang up|fetch failed|network error|connection reset'
 PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|quota.?exceeded|free usage|used today|free messages|subscribe to opencode|ip (is )?blocked|blocked ip|403.*region|region.*403|rate limit|rate_limit|too many requests|429'
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
@@ -154,7 +155,20 @@ vigia_log() {
             kill "$(cat "$STATE/oc.pid" 2>/dev/null)" 2>/dev/null
             return 0
         fi
+        if printf '%s' "$novas" | grep -qiE "$PAT_REDE"; then
+            rede_ruim
+        fi
     done
+}
+
+rede_ruim() {
+    local agora ult
+    agora=$(date +%s)
+    ult=$(cat "$STATE/rede.ts" 2>/dev/null || echo 0)
+    [ $((agora - ult)) -lt 30 ] && return 0
+    echo "$agora" > "$STATE/rede.ts"
+    log "rede caiu — reerguendo $EGRESS (a TUI continua, a porta e' a mesma)"
+    ( girar ) >/dev/null 2>&1 &
 }
 
 abrir() {
@@ -170,7 +184,7 @@ abrir() {
     fi
     rm -f "$STATE/parar"
     local args=()
-    [ "$modo" = novo ] || args=(-c)
+    [ "$modo" = continuar ] && args=(-c)
     while true; do
         rm -f "$STATE/retomar"
         opencode "${args[@]}" &
@@ -219,8 +233,10 @@ verificar() {
 }
 
 case "${1:-abrir}" in
-    abrir|"") abrir continuar ;;
+    abrir|"") abrir novo ;;
     novo) abrir novo ;;
+    continuar|continuar-ultima) abrir continuar ;;
+    sessoes|sessions) opencode session list 2>&1 | head -30 ;;
     __vigia) vigia_log ;;
     net)
         case "${2:-}" in
@@ -249,8 +265,9 @@ case "${1:-abrir}" in
         cat <<'TXT'
 turkia — opencode infinito
 
-  turkia                 abre o opencode (retoma a ultima conversa)
-  turkia novo            comeca conversa nova
+  turkia                 abre o opencode em conversa nova
+  turkia continuar       retoma a ultima conversa
+  turkia sessoes         lista as conversas salvas
   turkia net warp|tor|off|proxy <url>
   turkia rotate          gira o IP agora
   turkia espera 12       segundos de espera antes de retomar
