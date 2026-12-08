@@ -20,6 +20,9 @@ turki — sistema bruto no termux
   turki web [pasta]            sobe o opencode web e mostra a url local
   turki run <mensagem>         opencode run direto, sem tui
   turki gemini [mensagem]      gemini cli direto
+  turki ubuntu [comando]       entra no ubuntu (proot) ou roda um comando nele
+  turki ubuntu-setup           instala e provisiona o ubuntu com opencode, tor, warp
+  turki oci [args]             launcher: menu tor/warp/proxy + opencode
   turki debian [comando]       entra no debian (proot) ou roda um comando nele
   turki debian-setup           instala e provisiona o debian via proot-distro
   turki infinite [args]        opencode infinite dentro do debian (launcher publico)
@@ -143,6 +146,19 @@ case "${1:-ajuda}" in
         exec proot-distro login "${TURKI_DISTRO:-debian}" --shared-tmp -- /bin/bash -lc "$*"
         ;;
     debian-setup) bash "$PREFIX/share/turki/debian-proot.sh" ;;
+    ubuntu-setup) bash "$PREFIX/share/turki/ubuntu-proot.sh" ;;
+    ubuntu)
+        shift
+        if [ $# -eq 0 ]; then exec "$PREFIX/bin/turki-ubuntu"; fi
+        exec proot-distro login "${TURKI_DISTRO:-ubuntu}" --shared-tmp -- /bin/bash -lc "$*"
+        ;;
+    oci)
+        shift
+        if proot-distro login "${TURKI_DISTRO:-ubuntu}" --shared-tmp -- test -x /usr/local/bin/oci 2>/dev/null; then
+            exec proot-distro login "${TURKI_DISTRO:-ubuntu}" --shared-tmp -- /usr/local/bin/oci "$@"
+        fi
+        bash "$PREFIX/share/turki/ubuntu-proot.sh" && exec proot-distro login "${TURKI_DISTRO:-ubuntu}" --shared-tmp -- /usr/local/bin/oci "$@"
+        ;;
     infinite)
         shift
         if [ ! -x "$PREFIX/share/turki/infinite.sh" ]; then erro "instalador ausente"; exit 1; fi

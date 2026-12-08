@@ -46,6 +46,41 @@ O instalador:
 
 Se `pkg update` travar no espelho, rode `termux-change-repo` e escolha outro.
 
+## Ubuntu em proot
+
+O padrão é Ubuntu. Um comando provisiona tudo:
+
+```bash
+turki ubuntu-setup     # proot-distro install ubuntu + toolchain completo
+turki ubuntu           # entra
+turki ubuntu "apt install x"   # um comando e volta
+```
+
+Dentro: node 22, pnpm, opencode v2, tor + privoxy, wgcf + wireproxy (WARP), socat, tmux, zsh, fzf,
+rg, fd, jq, python3 com venv, build-essential, proxychains4.
+
+### oci — a interface
+
+O `oci` é o launcher: menu com cores, escolha de saída, vigia de limite e retomada.
+
+```bash
+turki oci              # menu
+oci egress tor         # tor (9050 socks, 8118 http, newnym para girar)
+oci egress warp        # cloudflare warp (wgcf + wireproxy)
+oci egress proxy       # o seu proxy
+oci egress none        # direto
+oci rotate             # gira o ip agora
+oci status             # estado de tor, privoxy, wireproxy e ip atual
+oci run "refatora isso"  # opencode run com vigia
+oci web                # opencode web em 127.0.0.1:4096
+```
+
+O opencode enxerga sempre a mesma porta local (`127.0.0.1:40000`), então girar o IP não derruba a
+sessão. Quando o log casa com `usage limit`, `insufficient credits`, `ip blocked`, `403 region` ou um
+erro de TLS, o `oci` gira a rota — `SIGNAL NEWNYM` no tor, conta nova no warp — e continua. Erros que
+rotação não resolve (`compaction`, `context length`, `model not found`, `content policy`) são ignorados
+de propósito.
+
 ## Debian em proot
 
 O sistema roda nativo no Termux, mas nem tudo compila no bionic. Para o que precisa de glibc — binários do GitHub, `apt`, toolchains prontos — entra o Debian em proot, isolado, com o toolchain inteiro montado dentro.

@@ -56,3 +56,9 @@ turki infinite
 
 Instala Debian + opencode v2 + launcher, conferindo o `SHA256SUMS` do projeto antes de executar.
 Se o hash não bater, para. O código é público: dá para ler tudo antes de rodar.
+
+## Nossa versão
+
+`scripts/oci.sh` faz o mesmo trabalho com menos peças: escolha de egress no menu, porta local fixa
+(`127.0.0.1:40000`), vigia de log com as mesmas listas de regex e retomada. Sem depender do launcher
+deles — que continua instalável com `turki infinite` se você quiser comparar.
