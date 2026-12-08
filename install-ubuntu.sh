@@ -5,7 +5,8 @@
 # instala tudo, configura tor/warp e deixa o comando turkia.
 set -uo pipefail
 
-VER="1.3.0"
+VER="1.3.1"
+BUILD="20261126-b"
 PASSO=0; TOTAL=10; FEITOS=0; FALHAS=0
 PESOS=(6 24 12 7 14 4 12 2 2 17)
 INICIO_TUDO=$SECONDS
@@ -638,6 +639,12 @@ matar_filhos() {
     pkill -P $$ 2>/dev/null
 }
 
+if grep -q 'ionice -c 3 "\$@"' "$0" 2>/dev/null; then
+    printf '\n%sesse arquivo é uma versão quebrada (ionice em funcao). baixe de novo.\n' "$RD"
+    printf 'procure BUILD=%s no cabecalho da versao boa.%s\n\n' "20261126-b" "$C0"
+    exit 9
+fi
+
 MODO="${1:-tudo}"
 case "$MODO" in
     -h|--help|ajuda)
@@ -654,11 +661,12 @@ trap 'printf "\n\n%s  cancelado.%s nada ficou pela metade que atrapalhe — rode
 printf '%s\n' "$CY$B"
 printf '  turkia %s · instalador dentro do ubuntu\n' "$VER"
 printf '%s\n' "$C0"
+printf '  %sbuild %s%s\n' "$D" "$BUILD" "$C0"
 printf '  %sroot%s %s   %ssistema%s %s   %sarch%s %s\n' \
     "$D" "$C0" "$(id -u)" \
     "$D" "$C0" "$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME")" \
     "$D" "$C0" "$(uname -m)"
-printf '  %sctrl+c cancela sem sujar nada · pausa sozinho se passar de %s°C%s\n' "$D" "${TURKIA_TEMP_MAX:-62}" "$C0"
+printf '  %sctrl+c cancela sem sujar nada%s\n' "$D" "$C0"
 
 if [ "$(id -u)" != 0 ]; then
     printf '\n%srode como root — no proot-distro login você já é root%s\n' "$RD" "$C0"

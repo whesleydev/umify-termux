@@ -13,7 +13,7 @@ cd umify-termux
 proot-distro install ubuntu
 ```
 
-Dentro do Ubuntu:
+Dentro do Ubuntu (o `/tmp` existe lá; no Termux não existe — lá use `$PREFIX/tmp`):
 
 ```bash
 proot-distro login ubuntu
