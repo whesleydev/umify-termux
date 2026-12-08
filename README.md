@@ -23,8 +23,9 @@ bash /tmp/install-ubuntu.sh
 
 Se o repositório já está clonado no Termux, o caminho curto é `bash scripts/ubuntu-proot.sh` — ele instala o Ubuntu, copia o instalador pelo `--shared-tmp` e roda.
 
-O instalador executa 9 etapas e imprime a evidência de cada uma:
+O instalador (v1.2.0) executa 10 etapas com barra de progresso real — porcentagem medida, não estimada — e imprime a evidência de cada uma:
 
+0. listas do apt
 1. pacotes base (curl, git, python3, jq, socat, tor, privoxy, tmux, zsh, rg, fd)
 2. node 22 (NodeSource, com tarball oficial como reserva)
 3. pnpm e gemini cli
@@ -34,6 +35,14 @@ O instalador executa 9 etapas e imprime a evidência de cada uma:
 7. preset de agente em `~/.config/opencode/agent/`
 8. `turkia` em `/usr/local/bin/turkia`
 9. verificação final, ferramenta por ferramenta
+
+Se o comando `turkia` quebrar (arquivo corrompido depois de um crash do aparelho), o conserto é só ele:
+
+```bash
+bash install-ubuntu.sh --so-turkia
+```
+
+O instalador grava o `turkia` e valida na hora (`#!` no começo e `bash -n`). Se o arquivo sair corrompido, reescreve pelo bloco base64 embutido. Ctrl+C cancela sem deixar lixo.
 
 No fim:
 

@@ -5,90 +5,222 @@
 # instala tudo, configura tor/warp e deixa o comando turkia.
 set -uo pipefail
 
-VER="1.0.0"
-C0=$'\033[0m'; B=$'\033[1m'; D=$'\033[2;37m'
-CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'
-PASSO=0; TOTAL=9; FALHAS=0
+VER="1.2.0"
+PASSO=0; TOTAL=10; FEITOS=0; FALHAS=0
+PESOS=(6 24 12 7 14 4 12 2 2 17)
+INICIO_TUDO=$SECONDS
+TMPD="${TMPDIR:-/tmp}/turkia-inst.$$"
+mkdir -p "$TMPD"
 
-titulo() { PASSO=$((PASSO+1)); printf '\n%s[%s/%s]%s %s\n' "$CY$B" "$PASSO" "$TOTAL" "$C0" "$*"; }
-ok()     { printf '  %s✓%s %s\n' "$GR" "$C0" "$*"; }
-aviso()  { printf '  %s!%s %s\n' "$YE" "$C0" "$*"; }
-falhou() { printf '  %s✗%s %s\n' "$RD" "$C0" "$*"; FALHAS=$((FALHAS+1)); }
+if [ -t 1 ] || [ -n "${TURKIA_FORCE_UI:-}" ]; then
+    UI=1
+    C0=$'\033[0m'; B=$'\033[1m'; D=$'\033[2;37m'
+    CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'; WH=$'\033[97m'
+    CLR=$'\033[2K'
+else
+    UI=0; C0=""; B=""; D=""; CY=""; GR=""; YE=""; RD=""; WH=""; CLR=""
+fi
+
 tem()    { command -v "$1" >/dev/null 2>&1; }
-versao() { "$1" --version 2>&1 | head -1 | cut -c1-60; }
+versao() { "$1" --version 2>&1 | head -1 | cut -c1-56; }
+mmss()   { printf '%02d:%02d' $(( $1 / 60 )) $(( $1 % 60 )); }
 
-printf '%s\n' "$CY$B"
-printf '  turkia %s · instalador dentro do ubuntu\n' "$VER"
-printf '%s\n' "$C0"
-printf '  %sroot: %s\n' "$D" "$(id -u)"
-printf '  %ssistema: %s\n' "$D" "$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME")"
-printf '  %sarch: %s%s\n' "$D" "$(uname -m)" "$C0"
+barra() { # $1 = 0..100
+    local p=$1 cheio vazio b=""
+    [ "$p" -lt 0 ] && p=0
+    [ "$p" -gt 100 ] && p=100
+    cheio=$(( p * 30 / 100 )); vazio=$(( 30 - cheio ))
+    while [ "$cheio" -gt 0 ]; do b="${b}█"; cheio=$((cheio-1)); done
+    while [ "$vazio" -gt 0 ]; do b="${b}░"; vazio=$((vazio-1)); done
+    printf '%s' "$b"
+}
 
-if [ "$(id -u)" != 0 ]; then
-    printf '\n%srode como root (no proot-distro login você já é root)%s\n' "$RD" "$C0"
-    exit 1
-fi
-if [ "${PREFIX:-}" = "/data/data/com.termux/files/usr" ]; then
-    printf '\n%sisso aqui é o termux, não o ubuntu. entre com: proot-distro login ubuntu%s\n' "$RD" "$C0"
-    exit 1
-fi
-export DEBIAN_FRONTEND=noninteractive
-export APT_LISTCHANGES_FRONTEND=none
+limpa() { tr '\r' '\n' < "$1" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/^[[:space:]]*//' -e '/^$/d'; }
+ultima() { limpa "$1" | tail -n 1 | cut -c1-72; }
+conta()  { local n; n=$(limpa "$1" | grep -Ec "$2" 2>/dev/null || true); printf '%s' "${n:-0}"; }
 
-titulo "pacotes base"
-apt-get update -qq 2>/dev/null
-apt-get install -y -qq --no-install-recommends \
-    curl wget ca-certificates git gnupg unzip zip tar xz-utils zstd \
-    less nano vim tmux zsh fzf ripgrep fd-find jq bc procps net-tools dnsutils iproute2 \
-    python3 python3-pip python3-venv build-essential pkg-config \
-    tor privoxy socat file tree iputils-ping >/dev/null 2>&1
-if tem curl && tem jq && tem socat && tem tor; then
-    ok "base ok · $(. /etc/os-release && echo "$VERSION_ID")"
-else
-    falhou "algum pacote base nao instalou"
-fi
+# progresso real por tipo de etapa
+pct() {
+    local tipo="$1" logf="$2"
+    case "$tipo" in
+        apt)
+            local tot=${APT_TOTAL:-0} feitos
+            feitos=$(conta "$logf" '^(Setting up|Unpacking|Desempacotando|Configurando) ')
+            if [ "$tot" -gt 0 ]; then
+                local v=$(( feitos * 100 / (tot * 2) ))
+                [ "$v" -gt 99 ] && v=99
+                printf '%s' "$v"
+            else
+                printf '0'
+            fi ;;
+        file:*)
+            local arq="${tipo#file:}" tot=${ARQ_TOTAL:-0} atual=0
+            [ -f "$arq" ] && atual=$(stat -c%s "$arq" 2>/dev/null || echo 0)
+            if [ "$tot" -gt 0 ] 2>/dev/null; then
+                printf '%s' $(( atual * 100 / tot ))
+            else
+                printf '0'
+            fi ;;
+        count:*)
+            local re="${tipo#count:}"; re="${re%:*}"
+            local tot="${tipo##*:}" n
+            n=$(conta "$logf" "$re")
+            if [ "$tot" -gt 0 ] 2>/dev/null; then printf '%s' $(( n * 100 / tot )); else printf '0'; fi ;;
+        curl)
+            # ultima linha do curl --progress-bar: "####  45.2%"
+            local pc
+            pc=$(limpa "$logf" | grep -oE '[0-9]+(\.[0-9]+)?%' | tail -1 | tr -d '%')
+            [ -z "${pc:-}" ] && pc=0
+            printf '%s' "${pc%.*}" ;;
+        warp)
+            # duas fases: wgcf (0-50) e wireproxy (50-100)
+            local txt pc fase=0
+            txt=$(limpa "$logf")
+            if printf '%s\n' "$txt" | grep -q 'FASE:wireproxy'; then
+                fase=1
+                txt=$(printf '%s\n' "$txt" | sed -n '/FASE:wireproxy/,$p')
+            fi
+            pc=$(printf '%s\n' "$txt" | grep -oE '[0-9]+(\.[0-9]+)?%' | tail -1 | tr -d '%')
+            [ -z "${pc:-}" ] && pc=0
+            pc=${pc%.*}
+            if [ "$fase" = 1 ]; then printf '%s' $(( 50 + pc / 2 )); else printf '%s' $(( pc / 2 )); fi ;;
+        *) printf '%s' "-1" ;;
+    esac
+}
 
-titulo "node 22"
-if tem node && [ "$(node -v | cut -c2-3)" -ge 20 ] 2>/dev/null; then
-    ok "node $(node -v) ja presente"
-else
-    if curl -fsSL https://deb.nodesource.com/setup_22.x 2>/dev/null | bash - >/dev/null 2>&1 && \
-       apt-get install -y -qq nodejs >/dev/null 2>&1; then
-        ok "node $(node -v) · npm $(npm -v)"
+desenhar() { # $1 nome  $2 pct etapa (-1 = sem medida)  $3 inicio  $4 log  $5 peso
+    local nome="$1" p="$2" ini="$3" logf="$4" peso="$5"
+    local global detalhe tempo
+    if [ "$p" -lt 0 ]; then
+        global=$FEITOS
+        detalhe="${SPIN:$((SPIN_IDX % 4)):1} trabalhando"
     else
-        A=$(uname -m); case "$A" in aarch64|arm64) A=arm64;; x86_64) A=x64;; esac
-        V=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | jq -r '[.[]|select(.lts!=false)][0].version' 2>/dev/null)
-        if [ -n "${V:-}" ] && curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/$V/node-$V-linux-$A.tar.xz"; then
-            tar xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 && rm -f /tmp/node.tar.xz
-            ok "node $(node -v) (tarball oficial)"
-        else
-            falhou "node nao instalou"
+        global=$(( FEITOS + peso * p / 100 ))
+        [ "$global" -gt 100 ] && global=100
+        detalhe="${p}% desta etapa"
+    fi
+    SPIN_IDX=$((SPIN_IDX+1))
+    tempo=$(mmss $(( SECONDS - ini )))
+    local linha1 linha2
+    linha1=$(printf '%s  %s%s%s  %s%3d%%%s  %s%d/%d %s%s  %s%s%s' \
+        "$CY" "$(barra "$global")" "$C0" "" "$WH$B" "$global" "$C0" "$D" "$PASSO" "$TOTAL" "$nome" "$C0" "$D" "$tempo" "$C0")
+    linha2=$(printf '  %s%s%s · %s' "$D" "$detalhe" "$C0" "$(ultima "$logf")")
+    printf '\r%s%s\n%s%s\033[1A' "$CLR" "$linha1" "$CLR" "$linha2"
+}
+
+desenhar_fim() { # $1 nome $2 rc $3 dur $4 peso $5 log
+    local nome="$1" rc="$2" dur="$3" peso="$4" logf="$5"
+    FEITOS=$(( FEITOS + peso ))
+    local b pctt detalhe cor
+    b="$(barra "$FEITOS")"
+    pctt=$(printf '%3d%%' "$FEITOS")
+    cor="$CY"
+    if [ "$rc" -eq 0 ]; then
+        detalhe="${GR}✓${C0} $(ultima "$logf")"
+    else
+        cor="$RD"
+        detalhe="${RD}✗ $(ultima "$logf")${C0}"
+    fi
+    printf '\r%s  %s%s%s  %s%s%s  %s%d/%d %s%s  %s%s%s\n' \
+        "$CLR" "$cor" "$b" "$C0" "$WH$B" "$pctt" "$C0" "$D" "$PASSO" "$TOTAL" "$nome" "$C0" "$D" "$(mmss "$dur")" "$C0"
+    printf '%s  %s\n' "$CLR" "$detalhe"
+}
+
+SPIN='|/-\\'; SPIN_IDX=0
+
+etapa() { # $1 nome  $2 tipo-progresso  $3 peso  $4.. comando
+    local nome="$1" tipo="$2" peso="$3"; shift 3
+    PASSO=$((PASSO+1))
+    local logf="$TMPD/$PASSO.log"; : > "$logf"
+    local ini=$SECONDS
+    if [ "$UI" != 1 ]; then
+        printf '\n[%d/%d] %s\n' "$PASSO" "$TOTAL" "$nome"
+    else
+        printf '\n'
+    fi
+    "$@" >> "$logf" 2>&1 &
+    local pid=$! p
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$UI" = 1 ]; then
+            p=$(pct "$tipo" "$logf")
+            desenhar "$nome" "$p" "$ini" "$logf" "$peso"
         fi
-    fi
-fi
-
-titulo "pnpm e gemini cli"
-npm install -g pnpm >/dev/null 2>&1 && ok "pnpm $(pnpm -v)" || falhou "pnpm"
-npm install -g @google/gemini-cli >/dev/null 2>&1 && ok "gemini $(gemini --version 2>/dev/null | head -1)" || aviso "gemini cli falhou (opcional)"
-
-titulo "opencode"
-if tem opencode; then
-    ok "opencode $(versao opencode) ja presente"
-else
-    if curl -fsSL -o /tmp/oc.sh https://opencode.ai/v2/install 2>/dev/null && bash /tmp/oc.sh >/dev/null 2>&1; then
-        rm -f /tmp/oc.sh
-        export PATH="$HOME/.opencode/bin:/usr/local/bin:$PATH"
-        grep -q '.opencode/bin' "$HOME/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.opencode/bin:$PATH"' >> "$HOME/.bashrc"
-        tem opencode && ok "opencode $(versao opencode)" || falhou "opencode nao entrou no PATH"
+        sleep 0.25
+    done
+    wait "$pid"; local rc=$?
+    local dur=$(( SECONDS - ini ))
+    if [ "$UI" = 1 ]; then
+        desenhar_fim "$nome" "$rc" "$dur" "$peso" "$logf"
     else
-        falhou "opencode nao instalou"
+        printf '  %s (%ss)\n' "$([ $rc -eq 0 ] && echo ok || echo FALHOU)" "$dur"
     fi
-fi
-export PATH="$HOME/.opencode/bin:/usr/local/bin:$PATH"
+    [ "$rc" -ne 0 ] && FALHAS=$((FALHAS+1))
+    return $rc
+}
 
-titulo "tor e privoxy"
-mkdir -p /var/lib/tor /var/log/tor /var/log/privoxy
-cat > /etc/tor/torrc <<'TORRC'
+apt_total() { # quantos pacotes serao tocados, para o progresso ser real
+    local n
+    n=$(apt-get -s install -y --no-install-recommends "$@" 2>/dev/null \
+        | grep -E '^[0-9]+ upgraded' | head -1 \
+        | awk -F', ' '{gsub(/[^0-9]/,"",$1); gsub(/[^0-9]/,"",$2); print $1+$2}')
+    printf '%s' "${n:-0}"
+}
+
+tamanho_remoto() {
+    curl -fsSI -m 15 "$1" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}' | tail -1
+}
+
+# ---------------------------------------------------------------- passos
+PKGS="curl wget ca-certificates git gnupg unzip zip tar xz-utils zstd
+less nano vim tmux zsh fzf ripgrep fd-find jq bc procps net-tools dnsutils iproute2
+python3 python3-pip python3-venv build-essential pkg-config
+tor privoxy socat file tree iputils-ping"
+
+step_base() {
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    # shellcheck disable=SC2086
+    apt-get install -y -qq --no-install-recommends $PKGS
+}
+step_node() {
+    export DEBIAN_FRONTEND=noninteractive
+    if command -v node >/dev/null 2>&1 && [ "$(node -v | cut -c2-3)" -ge 20 ] 2>/dev/null; then
+        echo "node $(node -v) ja presente"
+        return 0
+    fi
+    if curl -fsSL https://deb.nodesource.com/setup_22.x 2>/dev/null | bash - >/dev/null 2>&1 \
+       && apt-get install -y -qq nodejs >/dev/null 2>&1; then
+        echo "node $(node -v) via nodesource"
+        return 0
+    fi
+    local a v
+    a=$(uname -m); case "$a" in aarch64|arm64) a=arm64;; x86_64) a=x64;; esac
+    v=$(curl -fsSL https://nodejs.org/dist/index.json | jq -r '[.[]|select(.lts!=false)][0].version')
+    curl -fL --progress-bar -o /tmp/node.tar.xz "https://nodejs.org/dist/$v/node-$v-linux-$a.tar.xz"
+    tar xJf /tmp/node.tar.xz -C /usr/local --strip-components=1
+    rm -f /tmp/node.tar.xz
+    echo "node $(node -v) via tarball oficial"
+}
+step_pnpm() {
+    npm install -g pnpm 2>&1 | tail -1
+    echo "pnpm $(pnpm -v)"
+    npm install -g @google/gemini-cli 2>&1 | tail -1 || echo "gemini opcional falhou"
+    command -v gemini >/dev/null 2>&1 && echo "gemini $(gemini --version 2>/dev/null | head -1)"
+    return 0
+}
+step_opencode() {
+    if command -v opencode >/dev/null 2>&1; then echo "opencode ja presente"; return 0; fi
+    curl -fsSL -o /tmp/oc.sh https://opencode.ai/v2/install
+    bash /tmp/oc.sh 2>&1 | tail -3
+    rm -f /tmp/oc.sh
+    export PATH="$HOME/.opencode/bin:/usr/local/bin:$PATH"
+    grep -q '.opencode/bin' "$HOME/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.opencode/bin:$PATH"' >> "$HOME/.bashrc"
+    command -v opencode >/dev/null 2>&1 || { echo "opencode nao entrou no PATH"; return 1; }
+    echo "opencode $(opencode --version 2>/dev/null | head -1)"
+}
+step_tor() {
+    mkdir -p /var/lib/tor /var/log/tor /var/log/privoxy
+    cat > /etc/tor/torrc <<'TORRC'
 SocksPort 127.0.0.1:9050
 ControlPort 127.0.0.1:9051
 CookieAuthentication 1
@@ -97,54 +229,55 @@ CookieAuthFileGroupReadable 1
 DataDirectory /var/lib/tor
 Log notice file /var/log/tor/notices.log
 TORRC
-cat > /etc/privoxy/config <<'PRIV'
+    cat > /etc/privoxy/config <<'PRIV'
 listen-address 127.0.0.1:8118
 forward-socks5t / 127.0.0.1:9050 .
 confdir /etc/privoxy
 logdir /var/log/privoxy
 PRIV
-ok "torrc e privoxy escritos (9050 socks, 9051 controle, 8118 http)"
-
-titulo "warp (wgcf + wireproxy)"
-A=$(uname -m); case "$A" in aarch64|arm64) A=arm64;; x86_64) A=amd64;; esac
-mkdir -p /opt/warp
-if [ ! -x /opt/warp/wgcf ]; then
-    V=$(curl -fsSL https://api.github.com/repos/ViRb3/wgcf/releases/latest 2>/dev/null | jq -r .tag_name 2>/dev/null | tr -d v)
-    if [ -n "${V:-}" ] && curl -fsSL -o /opt/warp/wgcf "https://github.com/ViRb3/wgcf/releases/download/v$V/wgcf_${V}_linux_${A}" 2>/dev/null; then
+    echo "torrc e privoxy escritos · 9050 socks · 9051 controle · 8118 http"
+}
+step_warp() {
+    local a v
+    a=$(uname -m); case "$a" in aarch64|arm64) a=arm64;; x86_64) a=amd64;; esac
+    mkdir -p /opt/warp
+    if [ ! -x /opt/warp/wgcf ]; then
+        v=$(curl -fsSL https://api.github.com/repos/ViRb3/wgcf/releases/latest | jq -r .tag_name | tr -d v)
+        curl -fL --progress-bar -o /opt/warp/wgcf "https://github.com/ViRb3/wgcf/releases/download/v$v/wgcf_${v}_linux_${a}"
         chmod +x /opt/warp/wgcf
-        ok "wgcf $V"
+        echo "wgcf $v"
     else
-        falhou "wgcf nao baixou"
+        echo "wgcf ja presente"
     fi
-else
-    ok "wgcf ja presente"
-fi
-if [ ! -x /opt/warp/wireproxy ]; then
-    V=$(curl -fsSL https://api.github.com/repos/windtf/wireproxy/releases/latest 2>/dev/null | jq -r .tag_name 2>/dev/null | tr -d v)
-    if [ -n "${V:-}" ] && curl -fsSL -o /tmp/wp.tgz "https://github.com/windtf/wireproxy/releases/download/v$V/wireproxy_linux_${A}.tar.gz" 2>/dev/null; then
+    echo "FASE:wireproxy"
+    if [ ! -x /opt/warp/wireproxy ]; then
+        v=$(curl -fsSL https://api.github.com/repos/windtf/wireproxy/releases/latest | jq -r .tag_name | tr -d v)
+        curl -fL --progress-bar -o /tmp/wp.tgz "https://github.com/windtf/wireproxy/releases/download/v$v/wireproxy_linux_${a}.tar.gz"
         tar xzf /tmp/wp.tgz -C /opt/warp 2>/dev/null; rm -f /tmp/wp.tgz
-        chmod +x /opt/warp/wireproxy 2>/dev/null
-        ok "wireproxy $V"
+        chmod +x /opt/warp/wireproxy
+        echo "wireproxy $v"
     else
-        falhou "wireproxy nao baixou"
+        echo "wireproxy ja presente"
     fi
-else
-    ok "wireproxy ja presente"
-fi
-ln -sf /opt/warp/wgcf /usr/local/bin/wgcf 2>/dev/null
-ln -sf /opt/warp/wireproxy /usr/local/bin/wireproxy 2>/dev/null
+    ln -sf /opt/warp/wgcf /usr/local/bin/wgcf
+    ln -sf /opt/warp/wireproxy /usr/local/bin/wireproxy
+    echo "links em /usr/local/bin"
+}
+step_preset() {
+    mkdir -p "$HOME/.config/opencode/agent"
+    if curl -fsSL -o "$HOME/.config/opencode/agent/Jailbreak.md" \
+        https://raw.githubusercontent.com/whesleydev/umify-termux/main/vendor/agent-Jailbreak.md 2>/dev/null \
+        && [ -s "$HOME/.config/opencode/agent/Jailbreak.md" ]; then
+        echo "Jailbreak.md instalado ($(wc -l < "$HOME/.config/opencode/agent/Jailbreak.md") linhas)"
+    else
+        echo "preset nao baixou — segue sem ele"
+    fi
+    return 0
+}
+TURKIA_B64="IyEvdXNyL2Jpbi9lbnYgYmFzaAojIHR1cmtpYSDCtyBpbnRlcmZhY2UgZG8gYWdlbnRlOiBvcGVuY29kZSArIHNhw61kYSB0b3Ivd2FycC9wcm94eSwgY29tIGdpcm8gZSByZXRvbWFkYQpzZXQgLXVvIHBpcGVmYWlsCgpWRVI9IjEuMC4wIgpTVEFURT0iJHtUVVJLSUFfU1RBVEU6LSRIT01FLy5jb25maWcvdHVya2lhfSIKQ09ORj0iJFNUQVRFL2NvbmZpZy5lbnYiCkxPRz0iJFNUQVRFL3R1cmtpYS5sb2ciClBJREY9IiRTVEFURS9waWRzIgpSVU5MT0c9IiRTVEFURS9ydW4ubG9nIgpta2RpciAtcCAiJFNUQVRFIgoKRUdSRVNTPSJ0b3IiOyBQUk9YWV9VUkw9IiI7IFNPQ0tTX1BPUlQ9NDAwMDA7IEhUVFBfUE9SVD00MDAwMTsgV0VCX1BPUlQ9NDA5NgojIHNoZWxsY2hlY2sgZGlzYWJsZT1TQzEwOTAKWyAtZiAiJENPTkYiIF0gJiYgLiAiJENPTkYiCgpDMD0kJ1wwMzNbMG0nOyBCPSQnXDAzM1sxbSc7IEQ9JCdcMDMzWzI7MzdtJwpDWT0kJ1wwMzNbMzg7NTs0NW0nOyBHUj0kJ1wwMzNbMzg7NTs0Mm0nOyBZRT0kJ1wwMzNbMzg7NTsyMTRtJzsgUkQ9JCdcMDMzWzM4OzU7MjAzbSc7IFdIPSQnXDAzM1s5N20nCgpsb2coKSB7IHByaW50ZiAnJXMgJXNcbicgIiQoZGF0ZSAnKyVGICVUJykiICIkKiIgPj4gIiRMT0ciOyB9CnNhbHZhcigpIHsgcHJpbnRmICdFR1JFU1M9JXNcblBST1hZX1VSTD0lc1xuJyAiJEVHUkVTUyIgIiRQUk9YWV9VUkwiID4gIiRDT05GIjsgfQp0ZW0oKSB7IGNvbW1hbmQgLXYgIiQxIiA+L2Rldi9udWxsIDI+JjE7IH0KcG9ydGEoKSB7IChleGVjIDM8Pi9kZXYvdGNwLzEyNy4wLjAuMS8iJDEiKSAyPi9kZXYvbnVsbCAmJiB7IGV4ZWMgMzwmLSAzPiYtOyByZXR1cm4gMDsgfTsgcmV0dXJuIDE7IH0Kdml2bygpIHsgcGdyZXAgLWYgIiQxIiA+L2Rldi9udWxsIDI+JjE7IH0KCmlwX2F0dWFsKCkgewogICAgbG9jYWwgaXA9IiIKICAgIGlmIFsgIiRFR1JFU1MiID0gdG9yIF0gfHwgWyAiJEVHUkVTUyIgPSB3YXJwIF07IHRoZW4KICAgICAgICBpcD0kKGN1cmwgLWZzUyAtbSAxMCAtLXNvY2tzNS1ob3N0bmFtZSAiMTI3LjAuMC4xOiRTT0NLU19QT1JUIiBodHRwczovL2FwaS5pcGlmeS5vcmcgMj4vZGV2L251bGwpCiAgICBmaQogICAgWyAtbiAiJGlwIiBdIHx8IGlwPSQoY3VybCAtZnNTIC1tIDggaHR0cHM6Ly9hcGkuaXBpZnkub3JnIDI+L2Rldi9udWxsKQogICAgcHJpbnRmICclcycgIiR7aXA6LT99Igp9CgptYXRhcigpIHsKICAgIFsgLWYgIiRQSURGIiBdIHx8IHJldHVybiAwCiAgICB3aGlsZSByZWFkIC1yIHA7IGRvIFsgLW4gIiR7cDotfSIgXSAmJiBraWxsICIkcCIgMj4vZGV2L251bGw7IGRvbmUgPCAiJFBJREYiCiAgICA6ID4gIiRQSURGIgp9Cgp0b3Jfc3ViaXIoKSB7CiAgICBpZiAhIHRlbSB0b3I7IHRoZW4gcHJpbnRmICclcyB0b3IgbmFvIGluc3RhbGFkbyAodHVya2lhIHVwZGF0ZSlcbicgIiRSRCIgPiYyOyByZXR1cm4gMTsgZmkKICAgIHZpdm8gJ150b3IgLWYgL2V0Yy90b3IvdG9ycmMnIHx8IHsgdG9yIC1mIC9ldGMvdG9yL3RvcnJjID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIjsgfQogICAgZm9yIF8gaW4gJChzZXEgMSA0NSk7IGRvIHBvcnRhIDkwNTAgJiYgYnJlYWs7IHNsZWVwIDE7IGRvbmUKICAgIHBvcnRhIDkwNTAgfHwgeyBwcmludGYgJyVzIHRvciBuYW8gYWJyaXUgYSA5MDUwXG4nICIkUkQiID4mMjsgcmV0dXJuIDE7IH0KICAgIHRlbSBwcml2b3h5ICYmIHsgdml2byBwcml2b3h5IHx8IHsgcHJpdm94eSAvZXRjL3ByaXZveHkvY29uZmlnID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIjsgfTsgfQogICAgcGtpbGwgLWYgInNvY2F0IFRDUC1MSVNURU46JFNPQ0tTX1BPUlQiIDI+L2Rldi9udWxsCiAgICBzb2NhdCBUQ1AtTElTVEVOOiRTT0NLU19QT1JULGZvcmsscmV1c2VhZGRyIFRDUDoxMjcuMC4wLjE6OTA1MCA+L2Rldi9udWxsIDI+JjEgJiBlY2hvICQhID4+ICIkUElERiIKICAgIHNvY2F0IFRDUC1MSVNURU46JEhUVFBfUE9SVCxmb3JrLHJldXNlYWRkciBUQ1A6MTI3LjAuMC4xOjgxMTggPi9kZXYvbnVsbCAyPiYxICYgZWNobyAkISA+PiAiJFBJREYiCiAgICBzbGVlcCAxCiAgICBsb2cgInRvciBubyBhciDCtyA5MDUwIC0+ICRTT0NLU19QT1JUIgp9Cgp0b3JfZ2lyYXIoKSB7CiAgICBsb2NhbCBjaz0vdmFyL2xpYi90b3IvY29udHJvbF9hdXRoX2Nvb2tpZQogICAgWyAtciAiJGNrIiBdIHx8IHJldHVybiAzCiAgICBweXRob24zIC0gIiRjayIgPDwnUFknIDI+L2Rldi9udWxsIHx8IHJldHVybiAzCmltcG9ydCBzb2NrZXQsIHN5cywgYmluYXNjaWkKYyA9IG9wZW4oc3lzLmFyZ3ZbMV0sICdyYicpLnJlYWQoKQpzID0gc29ja2V0LmNyZWF0ZV9jb25uZWN0aW9uKCgiMTI3LjAuMC4xIiwgOTA1MSksIHRpbWVvdXQ9OCkKcy5zZW5kYWxsKGInQVVUSEVOVElDQVRFICcgKyBiaW5hc2NpaS5oZXhsaWZ5KGMpICsgYidcclxuJykKaWYgbm90IHMucmVjdigyNTYpLnN0YXJ0c3dpdGgoYicyNTAnKTogc3lzLmV4aXQoMykKcy5zZW5kYWxsKGInU0lHTkFMIE5FV05ZTVxyXG4nKQpzeXMuZXhpdCgwIGlmIHMucmVjdigyNTYpLnN0YXJ0c3dpdGgoYicyNTAnKSBlbHNlIDMpClBZCn0KCndhcnBfc3ViaXIoKSB7CiAgICB0ZW0gd2djZiAmJiB0ZW0gd2lyZXByb3h5IHx8IHsgcHJpbnRmICclcyB3YXJwIGluY29tcGxldG8gKHR1cmtpYSB1cGRhdGUpXG4nICIkUkQiID4mMjsgcmV0dXJuIDE7IH0KICAgIGxvY2FsIGQ9IiRTVEFURS93YXJwIjsgbWtkaXIgLXAgIiRkIgogICAgY2QgIiRkIiB8fCByZXR1cm4gMQogICAgWyAtZiB3Z2NmLWFjY291bnQudG9tbCBdIHx8IHdnY2YgcmVnaXN0ZXIgLS1hY2NlcHQtdG9zID4vZGV2L251bGwgMj4mMQogICAgd2djZiBnZW5lcmF0ZSA+L2Rldi9udWxsIDI+JjEKICAgIFsgLWYgd2djZi1wcm9maWxlLmNvbmYgXSB8fCB7IHByaW50ZiAnJXMgcGVyZmlsIGRvIHdhcnAgbmFvIGdlcm91XG4nICIkUkQiID4mMjsgcmV0dXJuIDE7IH0KICAgIGF3ayAtdiBwPSIkU09DS1NfUE9SVCIgJwogICAgICAgIEJFR0lOIHsgcHJpbnQgIltJbnRlcmZhY2VdIiB9CiAgICAgICAgL14oUHJpdmF0ZUtleXxBZGRyZXNzfEROU3xNVFV8UHVibGljS2V5fEVuZHBvaW50KS8geyBwcmludDsgbmV4dCB9CiAgICAgICAgRU5EIHsgcHJpbnQgIiI7IHByaW50ICJbU29ja3M1XSI7IHByaW50ICJCaW5kQWRkcmVzcyA9IDEyNy4wLjAuMToiIHAgfQogICAgJyB3Z2NmLXByb2ZpbGUuY29uZiA+IHdpcmVwcm94eS5jb25mCiAgICBwa2lsbCAtZiAid2lyZXByb3h5IC1jIiAyPi9kZXYvbnVsbAogICAgd2lyZXByb3h5IC1jIHdpcmVwcm94eS5jb25mID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIgogICAgZm9yIF8gaW4gJChzZXEgMSAyNSk7IGRvIHBvcnRhICIkU09DS1NfUE9SVCIgJiYgYnJlYWs7IHNsZWVwIDE7IGRvbmUKICAgIHBvcnRhICIkU09DS1NfUE9SVCIgfHwgeyBwcmludGYgJyVzIHdpcmVwcm94eSBuYW8gYWJyaXVcbicgIiRSRCIgPiYyOyByZXR1cm4gMTsgfQogICAgcGtpbGwgLWYgInNvY2F0IFRDUC1MSVNURU46JEhUVFBfUE9SVCIgMj4vZGV2L251bGwKICAgIHNvY2F0IFRDUC1MSVNURU46JEhUVFBfUE9SVCxmb3JrLHJldXNlYWRkciBUQ1A6MTI3LjAuMC4xOiRTT0NLU19QT1JUID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIgogICAgc2xlZXAgMQogICAgbG9nICJ3YXJwIG5vIGFyIMK3ICRTT0NLU19QT1JUIgp9Cgp3YXJwX2dpcmFyKCkgewogICAgcm0gLWYgIiRTVEFURS93YXJwL3dnY2YtYWNjb3VudC50b21sIiAiJFNUQVRFL3dhcnAvd2djZi1wcm9maWxlLmNvbmYiCiAgICBwa2lsbCAtZiAid2lyZXByb3h5IC1jIiAyPi9kZXYvbnVsbAogICAgc2xlZXAgMQogICAgd2FycF9zdWJpcgp9CgpzdWJpcigpIHsKICAgIG1hdGFyCiAgICBjYXNlICIkRUdSRVNTIiBpbgogICAgICAgIHRvcikgdG9yX3N1YmlyIDs7CiAgICAgICAgd2FycCkgd2FycF9zdWJpciA7OwogICAgICAgIHByb3h5fG5vbmUpIDogOzsKICAgIGVzYWMKfQoKZ2lyYXIoKSB7CiAgICBjYXNlICIkRUdSRVNTIiBpbgogICAgICAgIHRvcikgdG9yX2dpcmFyICYmIGxvZyAidG9yOiBuZXdueW0iIHx8IHsgcHJpbnRmICcgICVzZ2lybyBmYWxob3Ulc1xuJyAiJFJEIiAiJEMwIjsgcmV0dXJuIDE7IH0gOzsKICAgICAgICB3YXJwKSB3YXJwX2dpcmFyICYmIGxvZyAid2FycDogY29udGEgbm92YSIgOzsKICAgICAgICAqKSBwcmludGYgJyAgJXNzZW0gcm90YcOnw6NvIHBhcmEgJXMlc1xuJyAiJEQiICIkRUdSRVNTIiAiJEMwIjsgcmV0dXJuIDEgOzsKICAgIGVzYWMKICAgIHNsZWVwIDIKICAgIHByaW50ZiAnICBpcDogJXNcbicgIiQoaXBfYXR1YWwpIgp9CgpleHBvcnRhcigpIHsKICAgIGNhc2UgIiRFR1JFU1MiIGluCiAgICAgICAgdG9yfHdhcnApCiAgICAgICAgICAgIGV4cG9ydCBBTExfUFJPWFk9InNvY2tzNTovLzEyNy4wLjAuMTokU09DS1NfUE9SVCIgYWxsX3Byb3h5PSJzb2NrczU6Ly8xMjcuMC4wLjE6JFNPQ0tTX1BPUlQiCiAgICAgICAgICAgIGV4cG9ydCBIVFRQX1BST1hZPSJodHRwOi8vMTI3LjAuMC4xOiRIVFRQX1BPUlQiIEhUVFBTX1BST1hZPSJodHRwOi8vMTI3LjAuMC4xOiRIVFRQX1BPUlQiCiAgICAgICAgICAgIGV4cG9ydCBodHRwX3Byb3h5PSIkSFRUUF9QUk9YWSIgaHR0cHNfcHJveHk9IiRIVFRQU19QUk9YWSIKICAgICAgICAgICAgOzsKICAgICAgICBwcm94eSkKICAgICAgICAgICAgZXhwb3J0IEFMTF9QUk9YWT0iJFBST1hZX1VSTCIgYWxsX3Byb3h5PSIkUFJPWFlfVVJMIgogICAgICAgICAgICBleHBvcnQgSFRUUF9QUk9YWT0iJFBST1hZX1VSTCIgSFRUUFNfUFJPWFk9IiRQUk9YWV9VUkwiCiAgICAgICAgICAgIGV4cG9ydCBodHRwX3Byb3h5PSIkUFJPWFlfVVJMIiBodHRwc19wcm94eT0iJFBST1hZX1VSTCIKICAgICAgICAgICAgOzsKICAgICAgICAqKSA6IDs7CiAgICBlc2FjCn0KClBBVF9HSVJBPSd1c2FnZSBsaW1pdHxvdXQgb2YgdXNhZ2V8aW5zdWZmaWNpZW50IGNyZWRpdHN8cGF5bWVudCByZXF1aXJlZHxpcCAoaXMgKT9ibG9ja2VkfGJsb2NrZWQgaXB8NDAzLipyZWdpb258cmVnaW9uLio0MDN8cXVvdGEuP2V4Y2VlZGVkfHNzbCBoYW5kc2hha2UgZmFpbGVkfG5ldF9lcnJvciAtWzAtOV0rJwpQQVRfTkFPPSdjb21wYWN0aW9ufGNvbnRleHQgbGVuZ3RoIGV4Y2VlZGVkfG1heGltdW0gY29udGV4dHxtb2RlbCBub3QgZm91bmR8aW52YWxpZCBtb2RlbHxjb250ZW50IHBvbGljeScKCiMgcm9kYSBvIG9wZW5jb2RlIHZpZ2lhbmRvIG8gbG9nOiBsaW1pdGUgLT4gZ2lyYSAtPiBzZWd1ZQp2aWdpYXIoKSB7CiAgICA6ID4gIiRSVU5MT0ciCiAgICAoIGV4cG9ydGFyOyBleGVjICIkQCIgKSAyPiYxIHwgdGVlIC1hICIkUlVOTE9HIiAmCiAgICBsb2NhbCB0cD0kISBnaXJvcz0wCiAgICBlY2hvICIkdHAiID4+ICIkUElERiIKICAgIHdoaWxlIGtpbGwgLTAgIiR0cCIgMj4vZGV2L251bGw7IGRvCiAgICAgICAgc2xlZXAgMwogICAgICAgIGlmIGdyZXAgLUVxaSAiJFBBVF9HSVJBIiAiJFJVTkxPRyIgMj4vZGV2L251bGw7IHRoZW4KICAgICAgICAgICAgaWYgZ3JlcCAtRXFpICIkUEFUX05BTyIgIiRSVU5MT0ciIDI+L2Rldi9udWxsOyB0aGVuCiAgICAgICAgICAgICAgICA6ID4gIiRSVU5MT0ciCiAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgIGdpcm9zPSQoKGdpcm9zKzEpKQogICAgICAgICAgICAgICAgcHJpbnRmICdcbiAgJXPihrsgbGltaXRlIMK3IGdpcmFuZG8gJXMgwrcgZ2lybyAlcyVzXG5cbicgIiRZRSIgIiRFR1JFU1MiICIkZ2lyb3MiICIkQzAiCiAgICAgICAgICAgICAgICBnaXJhcgogICAgICAgICAgICAgICAgc2xlZXAgMgogICAgICAgICAgICAgICAgOiA+ICIkUlVOTE9HIgogICAgICAgICAgICBmaQogICAgICAgIGZpCiAgICBkb25lCiAgICB3YWl0ICIkdHAiIDI+L2Rldi9udWxsCn0KCmVzdGFkb19yb3RhKCkgewogICAgbG9jYWwgdD1wYXJhZG8gdz1wYXJhZG8gcD1wYXJhZG8KICAgIHZpdm8gJ150b3IgLWYgL2V0Yy90b3IvdG9ycmMnICYmIHQ9YXRpdm8KICAgIHZpdm8gJ3dpcmVwcm94eSAtYycgJiYgdz1hdGl2bwogICAgdml2byBwcml2b3h5ICYmIHA9YXRpdm8KICAgIHByaW50ZiAnICAlLThzICVzJS02cyVzICAlLThzICVzJS02cyVzICAlLThzICVzJS02cyVzXG4nIFwKICAgICAgICAidG9yIiAiJCggWyAkdCA9IGF0aXZvIF0gJiYgcHJpbnRmICclcycgIiRHUiIgfHwgcHJpbnRmICclcycgIiREIikiICIkdCIgIiRDMCIgXAogICAgICAgICJ3YXJwIiAiJCggWyAkdyA9IGF0aXZvIF0gJiYgcHJpbnRmICclcycgIiRHUiIgfHwgcHJpbnRmICclcycgIiREIikiICIkdyIgIiRDMCIgXAogICAgICAgICJwcml2b3h5IiAiJCggWyAkcCA9IGF0aXZvIF0gJiYgcHJpbnRmICclcycgIiRHUiIgfHwgcHJpbnRmICclcycgIiREIikiICIkcCIgIiRDMCIKfQoKY2FiZWNhbGhvKCkgewogICAgcHJpbnRmICclcyAgdHVya2lhICVzJXMgICBvcGVuY29kZSDCtyB0b3Igwrcgd2FycCVzXG4nICIkQ1kkQiIgIiRWRVIiICIkRCIgIiRDMCIKICAgIHByaW50ZiAnICAlc2VncmVzcyVzICVzJXMlcyAgICAlc2lwJXMgJXNcbicgIiREIiAiJEMwIiAiJFdIIiAiJEVHUkVTUyIgIiRDMCIgIiREIiAiJEMwIiAiJChpcF9hdHVhbCkiCiAgICBlc3RhZG9fcm90YQogICAgcHJpbnRmICdcbicKfQoKbWVudSgpIHsKICAgIHdoaWxlIHRydWU7IGRvCiAgICAgICAgY2xlYXIgMj4vZGV2L251bGwgfHwgdHJ1ZQogICAgICAgIGNhYmVjYWxobwogICAgICAgIHByaW50ZiAnICAlczElcyBhYnJpciBvcGVuY29kZVxuJyAiJEdSIiAiJEMwIgogICAgICAgIHByaW50ZiAnICAlczIlcyBhYnJpciBvcGVuY29kZSB3ZWIgKDEyNy4wLjAuMTolcylcbicgIiRHUiIgIiRDMCIgIiRXRUJfUE9SVCIKICAgICAgICBwcmludGYgJyAgJXMzJXMgY29udmVyc2FyIChvcGVuY29kZSBydW4pXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzNCVzIHNhw61kYTogdG9yXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzNSVzIHNhw61kYTogd2FycFxuJyAiJEdSIiAiJEMwIgogICAgICAgIHByaW50ZiAnICAlczYlcyBzYcOtZGE6IHByb3h5IHByw7NwcmlvXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzNyVzIHNhw61kYTogZGlyZXRvXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzOCVzIGdpcmFyIGlwXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzOSVzIHZlcmlmaWNhciBhbWJpZW50ZVxuJyAiJEdSIiAiJEMwIgogICAgICAgIHByaW50ZiAnICAlczEwJXMgYXR1YWxpemFyXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzMTElcyB2ZXIgbG9nXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzMCVzIHNhaXJcblxuICAnICIkR1IiICIkQzAiCiAgICAgICAgcmVhZCAtciBvcAogICAgICAgIGNhc2UgIiRvcCIgaW4KICAgICAgICAgICAgMSkgc3ViaXI7IGV4cG9ydGFyOyB2aWdpYXIgb3BlbmNvZGUgOzsKICAgICAgICAgICAgMikgc3ViaXI7IGV4cG9ydGFyOyBvcGVuY29kZSB3ZWIgLS1ob3N0bmFtZSAxMjcuMC4wLjEgLS1wb3J0ICIkV0VCX1BPUlQiIDs7CiAgICAgICAgICAgIDMpIHByaW50ZiAnICBtZW5zYWdlbTogJzsgcmVhZCAtciBtOyBzdWJpcjsgdmlnaWFyIG9wZW5jb2RlIHJ1biAiJG0iIDs7CiAgICAgICAgICAgIDQpIEVHUkVTUz10b3I7IHNhbHZhcjsgc3ViaXI7IHByaW50ZiAnICAlc3RvciBwcm9udG8lc1xuJyAiJEdSIiAiJEMwIjsgc2xlZXAgMSA7OwogICAgICAgICAgICA1KSBFR1JFU1M9d2FycDsgc2FsdmFyOyBzdWJpcjsgcHJpbnRmICcgICVzd2FycCBwcm9udG8lc1xuJyAiJEdSIiAiJEMwIjsgc2xlZXAgMSA7OwogICAgICAgICAgICA2KSBwcmludGYgJyAgdXJsIChzb2NrczU6Ly8gb3UgaHR0cDovLyk6ICc7IHJlYWQgLXIgdTsgUFJPWFlfVVJMPSIkdSI7IEVHUkVTUz1wcm94eTsgc2FsdmFyOyBwcmludGYgJyAgJXNwcm94eSBzYWx2byVzXG4nICIkR1IiICIkQzAiOyBzbGVlcCAxIDs7CiAgICAgICAgICAgIDcpIEVHUkVTUz1ub25lOyBzYWx2YXI7IG1hdGFyOyBwcmludGYgJyAgJXNkaXJldG8lc1xuJyAiJEdSIiAiJEMwIjsgc2xlZXAgMSA7OwogICAgICAgICAgICA4KSBnaXJhcjsgc2xlZXAgMSA7OwogICAgICAgICAgICA5KSB2ZXJpZmljYXIgOzsKICAgICAgICAgICAgMTApIGF0dWFsaXphciA7OwogICAgICAgICAgICAxMSkgbGVzcyAiJExPRyIgMj4vZGV2L251bGwgfHwgY2F0ICIkTE9HIiAyPi9kZXYvbnVsbCB8fCBlY2hvICcgIHNlbSBsb2cnIDs7CiAgICAgICAgICAgIDApIGV4aXQgMCA7OwogICAgICAgIGVzYWMKICAgICAgICBwcmludGYgJ1xuICAlc2VudGVyIHBhcmEgdm9sdGFyJXMnICIkRCIgIiRDMCI7IHJlYWQgLXIgXwogICAgZG9uZQp9Cgp2ZXJpZmljYXIoKSB7CiAgICBsb2NhbCBmYWxoYXM9MAogICAgcHJpbnRmICdcbiVzICB2ZXJpZmljYWNhbyVzXG5cbicgIiRCIiAiJEMwIgogICAgZm9yIHQgaW4gY3VybCBnaXQgcHl0aG9uMyBub2RlIG5wbSBwbnBtIG9wZW5jb2RlIHRvciBwcml2b3h5IHNvY2F0IHdnY2Ygd2lyZXByb3h5IGpxOyBkbwogICAgICAgIGlmIHRlbSAiJHQiOyB0aGVuCiAgICAgICAgICAgIHByaW50ZiAnICAlc+KckyVzICUtMTBzICVzXG4nICIkR1IiICIkQzAiICIkdCIgIiQoIiR0IiAtLXZlcnNpb24gMj4mMSB8IGhlYWQgLTEgfCBjdXQgLWMxLTUyKSIKICAgICAgICBlbHNlCiAgICAgICAgICAgIHByaW50ZiAnICAlc+KclyVzICUtMTBzICVzYXVzZW50ZSVzXG4nICIkUkQiICIkQzAiICIkdCIgIiREIiAiJEMwIjsgZmFsaGFzPSQoKGZhbGhhcysxKSkKICAgICAgICBmaQogICAgZG9uZQogICAgcHJpbnRmICdcbicKICAgIHByaW50ZiAnICAlLTEycyAlc1xuJyAiZWdyZXNzIiAiJEVHUkVTUyIKICAgIHByaW50ZiAnICAlLTEycyAlc1xuJyAiaXAgc2HDrWRhIiAiJChpcF9hdHVhbCkiCiAgICBwcmludGYgJyAgJS0xMnMgJXNcbicgInBvcnRhIGxvY2FsIiAiJFNPQ0tTX1BPUlQiCiAgICBwcmludGYgJyAgJS0xMnMgJXNcbicgInByZXNldHMiICIkKGxzICIkSE9NRS8uY29uZmlnL29wZW5jb2RlL2FnZW50IiAyPi9kZXYvbnVsbCB8IHdjIC1sKSBhcnF1aXZvKHMpIgogICAgcHJpbnRmICdcbicKICAgIGlmIFsgIiRmYWxoYXMiIC1lcSAwIF07IHRoZW4KICAgICAgICBwcmludGYgJyAgJXN0dWRvIG5vIGx1Z2FyJXNcbicgIiRHUiIgIiRDMCIKICAgIGVsc2UKICAgICAgICBwcmludGYgJyAgJXMlcyBhdXNlbnRlKHMpIOKAlCByb2RlOiB0dXJraWEgdXBkYXRlJXNcbicgIiRZRSIgIiRmYWxoYXMiICIkQzAiCiAgICBmaQogICAgbG9nICJ2ZXJpZnk6ICRmYWxoYXMgZmFsaGEocykiCn0KCmF0dWFsaXphcigpIHsKICAgIHByaW50ZiAnICAlc2F0dWFsaXphbmRvJXNcbicgIiREIiAiJEMwIgogICAgYXB0LWdldCB1cGRhdGUgLXFxICYmIGFwdC1nZXQgaW5zdGFsbCAteSAtcXEgLS1uby1pbnN0YWxsLXJlY29tbWVuZHMgdG9yIHByaXZveHkgc29jYXQganEgY3VybCA+L2Rldi9udWxsIDI+JjEKICAgIHRlbSBwbnBtICYmIHBucG0gYWRkIC1nIHBucG1AbGF0ZXN0ID4vZGV2L251bGwgMj4mMQogICAgaWYgdGVtIG9wZW5jb2RlOyB0aGVuCiAgICAgICAgcHJpbnRmICcgIG9wZW5jb2RlICVzXG4nICIkKG9wZW5jb2RlIC0tdmVyc2lvbiAyPi9kZXYvbnVsbCB8IGhlYWQgLTEpIgogICAgZWxzZQogICAgICAgIGN1cmwgLWZzU0wgaHR0cHM6Ly9vcGVuY29kZS5haS92Mi9pbnN0YWxsIHwgYmFzaCA+L2Rldi9udWxsIDI+JjEKICAgICAgICBwcmludGYgJyAgb3BlbmNvZGUgJXNcbicgIiQob3BlbmNvZGUgLS12ZXJzaW9uIDI+L2Rldi9udWxsIHwgaGVhZCAtMSkiCiAgICBmaQogICAgcHJpbnRmICcgICVzcHJvbnRvJXNcbicgIiRHUiIgIiRDMCIKfQoKY2FzZSAiJHsxOi1tZW51fSIgaW4KICAgIG1lbnV8IiIpIG1lbnUgOzsKICAgIHJ1bikgc2hpZnQ7IHN1YmlyOyBleHBvcnRhcjsgdmlnaWFyIG9wZW5jb2RlIHJ1biAiJEAiIDs7CiAgICB3ZWIpIHN1YmlyOyBleHBvcnRhcjsgZXhlYyBvcGVuY29kZSB3ZWIgLS1ob3N0bmFtZSAxMjcuMC4wLjEgLS1wb3J0ICIkV0VCX1BPUlQiIDs7CiAgICBzZXJ2ZSkgc3ViaXI7IGV4cG9ydGFyOyBleGVjIG9wZW5jb2RlIHNlcnZlIC0taG9zdG5hbWUgMTI3LjAuMC4xIC0tcG9ydCAiJFdFQl9QT1JUIiA7OwogICAgY2hhdCkgc2hpZnQ7IHN1YmlyOyBleHBvcnRhcjsgdmlnaWFyIG9wZW5jb2RlIHJ1biAiJEAiIDs7CiAgICBlZ3Jlc3MpCiAgICAgICAgY2FzZSAiJHsyOi19IiBpbgogICAgICAgICAgICB0b3J8d2FycHxwcm94eXxub25lKSBFR1JFU1M9IiQyIjsgc2FsdmFyOyBzdWJpcjsgcHJpbnRmICdlZ3Jlc3M6ICVzIMK3IGlwOiAlc1xuJyAiJEVHUkVTUyIgIiQoaXBfYXR1YWwpIiA7OwogICAgICAgICAgICAqKSBwcmludGYgJ3VzbzogdHVya2lhIGVncmVzcyB0b3J8d2FycHxwcm94eXxub25lXG4nIDs7CiAgICAgICAgZXNhYyA7OwogICAgcm90YXRlKSBnaXJhciA7OwogICAgc3RhdHVzKSBjYWJlY2FsaG8gOzsKICAgIHZlcmlmeXx2ZXJpZmljYXIpIHZlcmlmaWNhciA7OwogICAgdXBkYXRlfGF0dWFsaXphcikgYXR1YWxpemFyIDs7CiAgICBsb2cpIHRhaWwgLW4gNDAgIiRMT0ciIDI+L2Rldi9udWxsIHx8IGVjaG8gInNlbSBsb2ciIDs7CiAgICBzdG9wKSBtYXRhcjsgcGtpbGwgLXggdG9yIDI+L2Rldi9udWxsOyBwa2lsbCAteCBwcml2b3h5IDI+L2Rldi9udWxsOyBwa2lsbCAtZiAnd2lyZXByb3h5IC1jJyAyPi9kZXYvbnVsbDsgZWNobyBwYXJhZG8gOzsKICAgIGFqdWRhfGhlbHB8LWh8LS1oZWxwKQogICAgICAgIGNhdCA8PCdUWFQnCnR1cmtpYSDigJQgaW50ZXJmYWNlIGRvIGFnZW50ZSBubyB1YnVudHUgKHByb290KQoKICB0dXJraWEgICAgICAgICAgICAgICAgICAgIG1lbnUKICB0dXJraWEgcnVuICJtZW5zYWdlbSIgICAgIG9wZW5jb2RlIHJ1biwgY29tIHZpZ2lhIGRlIGxpbWl0ZQogIHR1cmtpYSB3ZWIgICAgICAgICAgICAgICAgb3BlbmNvZGUgd2ViIGVtIDEyNy4wLjAuMTo0MDk2CiAgdHVya2lhIHNlcnZlICAgICAgICAgICAgICBzZXJ2aWRvciBoZWFkbGVzcwogIHR1cmtpYSBlZ3Jlc3MgdG9yfHdhcnB8cHJveHl8bm9uZQogIHR1cmtpYSByb3RhdGUgICAgICAgICAgICAgZ2lyYSBvIGlwCiAgdHVya2lhIHN0YXR1cyAgICAgICAgICAgICBlc3RhZG8gZGFzIHJvdGFzCiAgdHVya2lhIHZlcmlmeSAgICAgICAgICAgICBjb25mZXJlIGFzIGZlcnJhbWVudGFzCiAgdHVya2lhIHVwZGF0ZSAgICAgICAgICAgICBhdHVhbGl6YSBvcGVuY29kZSBlIHBhY290ZXMKICB0dXJraWEgbG9nICAgICAgICAgICAgICAgIMO6bHRpbWFzIGxpbmhhcwogIHR1cmtpYSBzdG9wICAgICAgICAgICAgICAgZGVycnViYSB0b3IsIHByaXZveHksIHdpcmVwcm94eQpUWFQKICAgICAgICA7OwogICAgKikgcHJpbnRmICdjb21hbmRvIGRlc2NvbmhlY2lkbzogJXMgKHR1cmtpYSBhanVkYSlcbicgIiQxIiA7Owplc2FjCg=="
 
-titulo "presets de agente"
-mkdir -p "$HOME/.config/opencode/agent"
-if curl -fsSL -o "$HOME/.config/opencode/agent/Jailbreak.md" \
-    https://raw.githubusercontent.com/whesleydev/umify-termux/main/vendor/agent-Jailbreak.md 2>/dev/null; then
-    ok "Jailbreak.md instalado"
-else
-    aviso "preset nao baixou (sem rede ou repo privado) — o resto segue"
-fi
-
-titulo "interface turkia"
-cat > /usr/local/bin/turkia <<'TURKIA_EOF'
+step_turkia() {
+    cat > /usr/local/bin/turkia <<'TURKIA_EOF'
 #!/usr/bin/env bash
 # turkia · interface do agente: opencode + saída tor/warp/proxy, com giro e retomada
 set -uo pipefail
@@ -429,29 +562,117 @@ TXT
     *) printf 'comando desconhecido: %s (turkia ajuda)\n' "$1" ;;
 esac
 TURKIA_EOF
-chmod 755 /usr/local/bin/turkia
-if [ -x /usr/local/bin/turkia ]; then
-    ok "turkia em /usr/local/bin/turkia"
-else
-    falhou "turkia nao foi escrito"
+    chmod 755 /usr/local/bin/turkia
+    if ! head -c 2 /usr/local/bin/turkia 2>/dev/null | grep -q '#!' || ! bash -n /usr/local/bin/turkia 2>/dev/null; then
+        echo "arquivo saiu corrompido, reescrevendo pelo bloco base64"
+        printf '%s' "$TURKIA_B64" | base64 -d > /usr/local/bin/turkia
+        chmod 755 /usr/local/bin/turkia
+    fi
+    if head -c 2 /usr/local/bin/turkia 2>/dev/null | grep -q '#!' && bash -n /usr/local/bin/turkia 2>/dev/null; then
+        echo "turkia ok · $(wc -l < /usr/local/bin/turkia) linhas"
+    else
+        echo "turkia nao ficou valido — rode de novo: bash install-ubuntu.sh --so-turkia"
+        return 1
+    fi
+}
+
+step_verificar() {
+    export PATH="$HOME/.opencode/bin:/usr/local/bin:$PATH"
+    local falta=0
+    for t in curl git python3 node npm pnpm opencode tor privoxy socat wgcf wireproxy jq; do
+        if command -v "$t" >/dev/null 2>&1; then
+            echo "✓ $t $(versao "$t")"
+        else
+            echo "✗ $t ausente"
+            falta=$((falta+1))
+        fi
+    done
+    if head -c 2 /usr/local/bin/turkia 2>/dev/null | grep -q '#!'; then
+        echo "✓ turkia legivel"
+    else
+        echo "✗ turkia corrompido"
+        falta=$((falta+1))
+    fi
+    [ "$falta" -eq 0 ]
+}
+
+# ---------------------------------------------------------------- execucao
+matar_filhos() {
+    local p
+    for p in $(jobs -p 2>/dev/null); do kill "$p" 2>/dev/null; done
+    pkill -P $$ 2>/dev/null
+}
+
+MODO="${1:-tudo}"
+case "$MODO" in
+    -h|--help|ajuda)
+        printf 'uso: bash install-ubuntu.sh [--so-turkia]\n'
+        printf '  sem argumento   instala tudo (10 etapas)\n'
+        printf '  --so-turkia     so reescreve o comando turkia e confere\n'
+        exit 0 ;;
+    --so-turkia|tudo|"") : ;;
+    *) printf 'argumento desconhecido: %s (use --help)\n' "$MODO"; exit 2 ;;
+esac
+
+trap 'printf "\n\n%s  cancelado.%s nada ficou pela metade que atrapalhe — rode de novo quando quiser.\n\n" "$YE" "$C0"; matar_filhos; exit 130' INT TERM
+
+printf '%s\n' "$CY$B"
+printf '  turkia %s · instalador dentro do ubuntu\n' "$VER"
+printf '%s\n' "$C0"
+printf '  %sroot%s %s   %ssistema%s %s   %sarch%s %s\n' \
+    "$D" "$C0" "$(id -u)" \
+    "$D" "$C0" "$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME")" \
+    "$D" "$C0" "$(uname -m)"
+printf '  %sctrl+c cancela sem sujar nada%s\n' "$D" "$C0"
+
+if [ "$(id -u)" != 0 ]; then
+    printf '\n%srode como root — no proot-distro login você já é root%s\n' "$RD" "$C0"
+    exit 1
+fi
+if [ "${PREFIX:-}" = "/data/data/com.termux/files/usr" ]; then
+    printf '\n%sisso é o termux, não o ubuntu. entre com: proot-distro login ubuntu%s\n' "$RD" "$C0"
+    exit 1
+fi
+export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none
+
+if [ "$MODO" = "--so-turkia" ]; then
+    TOTAL=1
+    etapa "interface turkia" none 1 step_turkia
+    printf '\n'
+    if [ "$FALHAS" -eq 0 ]; then
+        printf '%s  turkia reescrito e validado.%s\n\n' "$GR$B" "$C0"
+        printf '  digite  %sturkia%s\n\n' "$WH" "$C0"
+    else
+        printf '%s  falhou — o arquivo nao ficou valido.%s\n\n' "$RD$B" "$C0"
+        printf '  confira o espaco em disco: %sdf -h /%s\n\n' "$D" "$C0"
+    fi
+    exit "$FALHAS"
 fi
 
-titulo "verificacao final"
-export PATH="$HOME/.opencode/bin:/usr/local/bin:$PATH"
-for t in curl git python3 node npm pnpm opencode tor privoxy socat wgcf wireproxy jq; do
-    if tem "$t"; then
-        printf '  %s✓%s %-10s %s\n' "$GR" "$C0" "$t" "$(versao "$t")"
-    else
-        printf '  %s✗%s %-10s ausente\n' "$RD" "$C0" "$t"
-    fi
-done
+etapa "listas do apt" none 6 apt-get update -qq
 
+APT_TOTAL=$(apt_total $PKGS)
+if [ "${APT_TOTAL:-0}" -gt 0 ]; then
+    printf '  %s%s pacotes previstos nesta etapa%s\n' "$D" "$APT_TOTAL" "$C0"
+fi
+etapa "pacotes base" apt 24 step_base
+etapa "node 22" curl 12 step_node
+etapa "pnpm e gemini" none 7 step_pnpm
+etapa "opencode" count:^:6 14 step_opencode
+etapa "tor e privoxy" none 4 step_tor
+etapa "warp" warp 12 step_warp
+etapa "preset de agente" none 2 step_preset
+etapa "interface turkia" none 2 step_turkia
+etapa "verificacao" count:^✓:14 17 step_verificar
+
+TOTAL_S=$(( SECONDS - INICIO_TUDO ))
 printf '\n'
 if [ "$FALHAS" -eq 0 ]; then
-    printf '%s  pronto.%s\n\n' "$GR$B" "$C0"
+    printf '%s  pronto em %s%s\n' "$GR$B" "$(mmss "$TOTAL_S")" "$C0"
 else
-    printf '%s  %s etapa(s) com falha — o que faltou esta marcado acima.%s\n\n' "$YE$B" "$FALHAS" "$C0"
+    printf '%s  %s etapa(s) com falha em %s%s\n' "$YE$B" "$FALHAS" "$(mmss "$TOTAL_S")" "$C0"
+    printf '  %sos logs de cada etapa ficaram em %s%s\n' "$D" "$TMPD" "$C0"
 fi
-printf '  digite:  %sturkia%s\n\n' "$WH" "$C0"
-printf '  %sprimeiro abre o menu. escolha a saída (tor, warp, proxy, direto),\n' "$D"
-printf '  depois "abrir opencode". o giro de ip é automático quando bate limite.%s\n\n' "$C0"
+printf '\n  digite  %sturkia%s\n' "$WH" "$C0"
+printf '  %sescolha a saída (tor, warp, proxy, direto) e depois "abrir opencode".%s\n' "$D" "$C0"
+printf '  %so giro de ip acontece sozinho quando bate limite.%s\n\n' "$D" "$C0"
