@@ -127,6 +127,10 @@ for f in turki start-agent agent-net; do
 done
 install -m644 "$RAIZ/scripts/deepseek-chat.mjs" "$PREFIX/lib/turki-deepseek.mjs" 2>/dev/null || {
     mkdir -p "$PREFIX/lib"; install -m644 "$RAIZ/scripts/deepseek-chat.mjs" "$PREFIX/lib/turki-deepseek.mjs"; }
+mkdir -p "$PREFIX/share/turki"
+for f in debian-proot.sh baixar-instalador.sh bruto.sh; do
+    install -m755 "$RAIZ/scripts/$f" "$PREFIX/share/turki/$f"
+done
 install -m755 "$RAIZ/scripts/verify.sh" "$PREFIX/bin/turki-verify"
 install -m755 "$RAIZ/scripts/tor-rotate.sh" "$PREFIX/bin/turki-rotate"
 ok "turki, start-agent, agent-net, turki-verify, turki-rotate"
@@ -171,3 +175,5 @@ echo "  turki net on                 sobe tor + privoxy"
 echo "  turki agent                  abre o agente (opencode) em tmux"
 echo "  turki chat                   conversa no terminal"
 echo "  turki deepseek login         guarda o token da conta do chat"
+echo "  turki debian-setup           instala o debian em proot com tudo dentro"
+echo "  turki debian                 entra no debian"

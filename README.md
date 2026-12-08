@@ -46,6 +46,38 @@ O instalador:
 
 Se `pkg update` travar no espelho, rode `termux-change-repo` e escolha outro.
 
+## Debian em proot
+
+O sistema roda nativo no Termux, mas nem tudo compila no bionic. Para o que precisa de glibc — binários do GitHub, `apt`, toolchains prontos — entra o Debian em proot, isolado, com o toolchain inteiro montado dentro.
+
+```bash
+turki debian-setup      # proot-distro install debian + provisiona tudo
+turki debian            # entra
+turki debian "apt install ripgrep"   # um comando e volta
+```
+
+O provisionamento instala: curl, git, python3 + venv + build-essential, node, npm, pnpm, opencode, gemini cli, tmux, zsh, fzf, rg, fd, jq, tor, privoxy, proxychains4. E escreve `/etc/tor/torrc`, `/etc/privoxy/config`, `/etc/proxychains4.conf` mais os atalhos `agent-net` e `agent-net-up`.
+
+Dentro do Debian:
+
+```bash
+agent-net-up            # tor + privoxy, espera a 9050
+agent-net on            # exporta o proxy na sessão
+opencode .              # agente
+gemini                  # agente do google
+```
+
+### Instalador universal (terceiro)
+
+Existe também um instalador self-extracting de terceiro, guardado no MediaFire. Ele é um stub em bash com um binário Go embutido (arm64 e x86_64) que extrai e executa um payload próprio — as strings do binário estão ofuscadas, então não dá para auditar o conteúdo estaticamente.
+
+```bash
+turki baixar-instalador   # baixa com sha256 fixo conferido
+turki bruto               # executa, mostrando hash e tipo antes
+```
+
+O download é verificado contra `6fdd58aa1a868f8ff574d1ac5d6b081582d25625715dbe913002b7f3961978e2`. Se o hash não bater, o script para e não executa nada. O `turki bruto` nunca roda sozinho: mostra o hash, avisa o que é e espera o enter.
+
 ## Uso
 
 ```bash
@@ -59,6 +91,7 @@ turki run "refatora isso"   # opencode run, sem tui
 turki gemini "explica isso" # gemini cli direto
 turki chat              # conversa no terminal
 turki deepseek login    # guarda o token da conta do chat
+turki debian            # entra no debian em proot
 turki doctor            # disco, dns, rede, processos
 turki update            # atualiza pacotes, opencode, gemini, pnpm
 ```
