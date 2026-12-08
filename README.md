@@ -83,6 +83,10 @@ turkia stop                # fecha sessão, tor, warp
 
 Warp é o padrão. Se ele falhar no registro, o turkia cai para tor sozinho em vez de travar.
 
+Antes de abrir, o turkia testa a saída (`api.ipify.org` pelo socks). Se o proxy não responde, troca para tor em vez de entregar um opencode sem rede.
+
+O vigia só age quando o opencode está de fato no pane — se o processo morreu, ele registra no log e não injeta tecla nenhuma. Erro de rede não é limite: nesse caso ele reergue a saída, sem matar a sessão.
+
 ## Camada nativa (Termux)
 
 Para o que não precisa de glibc, sem proot:

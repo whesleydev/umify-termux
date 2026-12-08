@@ -22,7 +22,8 @@ C0=$'\033[0m'; B=$'\033[1m'; D=$'\033[2;37m'
 CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'
 
 # limite do plano gratuito: gira o IP e manda continue
-PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|quota.?exceeded|free usage|used today|free messages|subscribe to opencode|ip (is )?blocked|blocked ip|403.*region|region.*403|rate limit|rate_limit|too many requests|status(Code)?[=: ]*429|HTTP 429|ssl handshake failed|net_error -[0-9]+'
+PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|quota.?exceeded|free usage|used today|free messages|subscribe to opencode|ip (is )?blocked|blocked ip|403.*region|region.*403|rate limit|rate_limit|too many requests|status(Code)?[=: ]*429|HTTP 429'
+PAT_REDE='ssl handshake failed|net_error -[0-9]+|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|proxy connect|connection refused'
 PAT_NAO='compaction|context length exceeded|maximum context|model not found|invalid model|content policy|content_policy'
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
@@ -123,6 +124,7 @@ export all_proxy="socks5://127.0.0.1:$SOCKS"
 export HTTP_PROXY="http://127.0.0.1:$HTTP"
 export HTTPS_PROXY="http://127.0.0.1:$HTTP"
 export NO_PROXY="127.0.0.1,localhost"
+export TERM="screen-256color"
 export TURKIA_EGRESS="$EGRESS"
 EOF
             ;;
@@ -142,15 +144,35 @@ EOF
 abrir() {
     local dir="${1:-$PWD}"
     if tmux has-session -t "$SESSAO" 2>/dev/null; then
+        if [ "$(pane_cmd)" = "bash" ]; then
+            tmux send-keys -t "$SESSAO":0.0 'opencode -c' Enter 2>/dev/null
+            log "opencode nao estava no pane — reabri com -c"
+        fi
         iniciar_vigia
         exec tmux attach -t "$SESSAO"
     fi
     subir
+    if ! curl -fsS -m 12 --socks5-hostname "127.0.0.1:$SOCKS" https://api.ipify.org >/dev/null 2>&1; then
+        log "saida $EGRESS sem resposta — tentando tor"
+        if [ "$EGRESS" != tor ]; then EGRESS=tor; salvar; subir; fi
+    fi
+    tmux set-option -g default-terminal "screen-256color" 2>/dev/null
+    tmux set-option -g escape-time 0 2>/dev/null
     tmux new-session -d -s "$SESSAO" -c "$dir" \
-        "bash -lc '. $ENVF 2>/dev/null; opencode; exec bash -l'"
-    tmux set-option -t "$SESSAO" status-left " turkia·$EGRESS " 2>/dev/null
+        "bash -lc '. $ENVF 2>/dev/null; TERM=screen-256color opencode; exec bash -l'"
+    tmux set-option -t "$SESSAO" status off 2>/dev/null
+    tmux set-option -t "$SESSAO" history-limit 20000 2>/dev/null
     iniciar_vigia
     exec tmux attach -t "$SESSAO"
+}
+
+pane_cmd() { tmux display -p -t "$SESSAO":0.0 '#{pane_current_command}' 2>/dev/null; }
+pane_pid() { tmux display -p -t "$SESSAO":0.0 '#{pane_pid}' 2>/dev/null; }
+oc_pid() {
+    local pp
+    pp=$(pane_pid)
+    [ -z "${pp:-}" ] && return 1
+    pgrep -P "$pp" -f opencode 2>/dev/null | head -1
 }
 
 iniciar_vigia() {
@@ -161,23 +183,36 @@ iniciar_vigia() {
 }
 
 limite() {
-    local trecho="$1"
-    log "limite: $(printf '%s' "$trecho" | grep -oiE "$PAT_GIRA" | head -1)"
-    tmux display-message -t "$SESSAO" "turkia · limite no plano gratuito · girando IP" 2>/dev/null
+    local trecho="$1" op
+    op=$(oc_pid)
+    if [ -z "${op:-}" ]; then
+        log "limite na tela, mas opencode nao esta no pane — nao mexo"
+        return 0
+    fi
+    log "limite: $(printf '%s' "$trecho" | grep -oiE "$PAT_GIRA" | head -1) · pid $op"
     tmux send-keys -t "$SESSAO":0.0 C-c 2>/dev/null
-    sleep 2
-    pkill -f 'opencode' 2>/dev/null
+    sleep 3
+    op=$(oc_pid)
+    [ -n "${op:-}" ] && kill "$op" 2>/dev/null
     sleep 2
     girar
     log "girou · esperando ${ESPERA}s"
-    tmux display-message -t "$SESSAO" "turkia · IP novo · voltando em ${ESPERA}s" 2>/dev/null
     sleep "$ESPERA"
     tmux send-keys -t "$SESSAO":0.0 'opencode -c' Enter 2>/dev/null
-    sleep 8
-    tmux send-keys -t "$SESSAO":0.0 'continue' Enter 2>/dev/null
-    log "continue enviado"
+    sleep 10
+    if [ -n "$(oc_pid)" ]; then
+        tmux send-keys -t "$SESSAO":0.0 'continue' Enter 2>/dev/null
+        log "continue enviado"
+    else
+        log "opencode nao subiu — sem continue"
+    fi
     sleep 20
-    tmux send-keys -t "$SESSAO":0.0 C-l 2>/dev/null
+}
+
+# rede quebrada nao e' limite: conserta a saida, nao mexe no opencode
+rede_ruim() {
+    log "erro de rede na tela — reerguendo $EGRESS"
+    subir
 }
 
 vigia() {
@@ -193,7 +228,8 @@ vigia() {
         printf '%s' "$txt" | grep -qiE "$PAT_NAO" && continue
         if printf '%s' "$txt" | grep -qiE "$PAT_GIRA"; then
             limite "$txt"
-            ultimo=""
+        elif printf '%s' "$txt" | grep -qiE "$PAT_REDE"; then
+            rede_ruim
         fi
     done
     log "vigia: sessao fechada"
