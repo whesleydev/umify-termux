@@ -67,6 +67,20 @@ opencode .              # agente
 gemini                  # agente do google
 ```
 
+### opencode infinite
+
+O instalador do MediaFire é um envelope: dentro dele vive um script bash de 2.397 linhas, extraído em
+`vendor/instalar-termux.sh`, que instala Debian 12 slim, cria o usuário, instala o opencode v2 e puxa o
+launcher público [gitlab.com/jekooo/opencode-infinite](https://gitlab.com/jekooo/opencode-infinite).
+
+```bash
+turki infinite
+```
+
+O launcher vigia o log do opencode, detecta limite do plano gratuito, troca o IP de saída (WARP, TOR ou
+proxy), valida a rota numa sessão descartável e retoma a mesma conversa. Detalhes em
+[docs/opencode-infinite.md](docs/opencode-infinite.md).
+
 ### Instalador universal (terceiro)
 
 Existe também um instalador self-extracting de terceiro, guardado no MediaFire. Ele é um stub em bash com um binário Go embutido (arm64 e x86_64) que extrai e executa um payload próprio — as strings do binário estão ofuscadas, então não dá para auditar o conteúdo estaticamente.

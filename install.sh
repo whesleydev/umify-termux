@@ -128,7 +128,7 @@ done
 install -m644 "$RAIZ/scripts/deepseek-chat.mjs" "$PREFIX/lib/turki-deepseek.mjs" 2>/dev/null || {
     mkdir -p "$PREFIX/lib"; install -m644 "$RAIZ/scripts/deepseek-chat.mjs" "$PREFIX/lib/turki-deepseek.mjs"; }
 mkdir -p "$PREFIX/share/turki"
-for f in debian-proot.sh baixar-instalador.sh bruto.sh; do
+for f in debian-proot.sh baixar-instalador.sh bruto.sh infinite.sh; do
     install -m755 "$RAIZ/scripts/$f" "$PREFIX/share/turki/$f"
 done
 install -m755 "$RAIZ/scripts/verify.sh" "$PREFIX/bin/turki-verify"

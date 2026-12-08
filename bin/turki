@@ -22,6 +22,7 @@ turki — sistema bruto no termux
   turki gemini [mensagem]      gemini cli direto
   turki debian [comando]       entra no debian (proot) ou roda um comando nele
   turki debian-setup           instala e provisiona o debian via proot-distro
+  turki infinite [args]        opencode infinite dentro do debian (launcher publico)
   turki baixar-instalador      baixa o instalador universal (com sha256 fixo)
   turki bruto                  executa o instalador baixado
   turki net on|off|status|rotate
@@ -142,6 +143,14 @@ case "${1:-ajuda}" in
         exec proot-distro login "${TURKI_DISTRO:-debian}" --shared-tmp -- /bin/bash -lc "$*"
         ;;
     debian-setup) bash "$PREFIX/share/turki/debian-proot.sh" ;;
+    infinite)
+        shift
+        if [ ! -x "$PREFIX/share/turki/infinite.sh" ]; then erro "instalador ausente"; exit 1; fi
+        if proot-distro login "${TURKI_DISTRO:-debian}" --shared-tmp -- test -x /usr/local/bin/opencode-infinite 2>/dev/null; then
+            exec proot-distro login "${TURKI_DISTRO:-debian}" --shared-tmp -- /usr/local/bin/opencode-infinite "$@"
+        fi
+        bash "$PREFIX/share/turki/infinite.sh" && exec proot-distro login "${TURKI_DISTRO:-debian}" --shared-tmp -- /usr/local/bin/opencode-infinite "$@"
+        ;;
     baixar-instalador) bash "$PREFIX/share/turki/baixar-instalador.sh" ;;
     bruto) bash "$PREFIX/share/turki/bruto.sh" "$@" ;;
     net) shift; net "$@" ;;
