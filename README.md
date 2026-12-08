@@ -28,7 +28,7 @@ O instalador (v1.2.0) executa 10 etapas com barra de progresso real — porcenta
 0. listas do apt
 1. pacotes base (curl, git, python3, jq, socat, tor, privoxy, tmux, zsh, rg, fd)
 2. node 22 (NodeSource, com tarball oficial como reserva)
-3. pnpm e gemini cli
+3. pnpm
 4. opencode v2
 5. tor + privoxy (9050 socks, 9051 controle com cookie auth, 8118 http)
 6. wgcf + wireproxy (WARP)
@@ -56,55 +56,32 @@ turkia
 
 ## A interface
 
-```
-  turkia 1.0.0   opencode · tor · warp
-  egress tor    ip 45.xx.xx.xx
-  tor      ativo   warp     parado  privoxy  ativo
+`turkia` sem argumento **abre o opencode direto** — sem menu. O warp sobe no fundo antes, o IP é aplicado na sessão, e um vigia observa a tela.
 
-  1 abrir opencode
-  2 abrir opencode web (127.0.0.1:4096)
-  3 conversar (opencode run)
-  4 saída: tor
-  5 saída: warp
-  6 saída: proxy próprio
-  7 saída: direto
-  8 girar ip
-  9 verificar ambiente
-  10 atualizar
-  11 ver log
-  0 sair
-```
+Quando o plano gratuito bate o limite, sozinho:
 
-Por comando:
+1. interrompe o opencode
+2. gira o IP (warp re-registra a conta, tor faz `NEWNYM`)
+3. espera 12 s
+4. reabre a conversa com `opencode -c`
+5. manda `continue`
+
+Você vê a mensagem de limite, uma pausa curta, e a conversa voltando.
 
 ```bash
-turkia run "refatora isso"    # opencode run, com vigia de limite
-turkia web                    # opencode web em 127.0.0.1:4096
-turkia serve                  # servidor headless
-turkia egress tor|warp|proxy|none
-turkia rotate                 # gira o ip agora
-turkia status                 # estado das rotas e ip atual
-turkia verify                 # confere as ferramentas
-turkia update                 # atualiza opencode e pacotes
-turkia log                    # últimas linhas
-turkia stop                   # derruba tor, privoxy, wireproxy
+turkia                     # abre o opencode (warp no fundo)
+turkia net warp            # padrão
+turkia net tor             # troca para tor
+turkia net off             # sem proxy
+turkia rotate              # gira o IP agora
+turkia espera 15           # segundos antes do continue
+turkia status              # rotas, sessão, vigia, IP atual
+turkia verify              # confere as ferramentas
+turkia log                 # o que o vigia viu
+turkia stop                # fecha sessão, tor, warp
 ```
 
-## Como o giro funciona
-
-O opencode aponta sempre para `127.0.0.1:40000`. O `socat` faz a ponte para onde a rota estiver — 9050 no tor, o socks do `wireproxy` no warp. Girar mexe no outro lado da ponte, então a sessão do opencode não cai.
-
-- **tor**: `SIGNAL NEWNYM` no control port com cookie auth
-- **warp**: conta nova (`wgcf register`), perfil regerado, `wireproxy` reaberto
-- **proxy**: o que você colar em `turkia egress proxy`
-
-O vigia roda o opencode com `tee` no log e casa com:
-
-| casa com | ação |
-|---|---|
-| `usage limit`, `insufficient credits`, `ip blocked`, `403 region`, erro TLS | gira |
-| `rate limit`, `429` | gira |
-| `compaction`, `context length`, `model not found`, `content policy` | ignora |
+Warp é o padrão. Se ele falhar no registro, o turkia cai para tor sozinho em vez de travar.
 
 ## Camada nativa (Termux)
 
@@ -152,7 +129,7 @@ docs/                      anatomia do opencode infinite
 | peça | estado |
 |---|---|
 | `install-ubuntu.sh` | escrito e revisado; não executado num Android real |
-| `turkia` (menu, egress, giro, verify) | escrito; sintaxe e caminhos de erro testados |
+| `turkia` (abre opencode, warp/tor, vigia, continue) | vigia testado com sessão tmux sintética |
 | tor + newnym | testado fora do Android; depende do cookie do control port |
 | warp (wgcf + wireproxy) | escrito; `wgcf register` não testado aqui |
 | opencode v2 | instalado via script oficial; versão não fixada |

@@ -5,8 +5,8 @@
 # instala tudo, configura tor/warp e deixa o comando turkia.
 set -uo pipefail
 
-VER="1.3.1"
-BUILD="20261126-b"
+VER="2.0.0"
+BUILD="20261127-a"
 PASSO=0; TOTAL=10; FEITOS=0; FALHAS=0
 PESOS=(6 24 12 7 14 4 12 2 2 17)
 INICIO_TUDO=$SECONDS
@@ -240,8 +240,6 @@ step_node() {
 step_pnpm() {
     npm install -g pnpm 2>&1 | tail -1
     echo "pnpm $(pnpm -v)"
-    npm install -g @google/gemini-cli 2>&1 | tail -1 || echo "gemini opcional falhou"
-    command -v gemini >/dev/null 2>&1 && echo "gemini $(gemini --version 2>/dev/null | head -1)"
     return 0
 }
 step_opencode() {
@@ -310,43 +308,42 @@ step_preset() {
     fi
     return 0
 }
-TURKIA_B64="IyEvdXNyL2Jpbi9lbnYgYmFzaAojIHR1cmtpYSDCtyBpbnRlcmZhY2UgZG8gYWdlbnRlOiBvcGVuY29kZSArIHNhw61kYSB0b3Ivd2FycC9wcm94eSwgY29tIGdpcm8gZSByZXRvbWFkYQpzZXQgLXVvIHBpcGVmYWlsCgpWRVI9IjEuMC4wIgpTVEFURT0iJHtUVVJLSUFfU1RBVEU6LSRIT01FLy5jb25maWcvdHVya2lhfSIKQ09ORj0iJFNUQVRFL2NvbmZpZy5lbnYiCkxPRz0iJFNUQVRFL3R1cmtpYS5sb2ciClBJREY9IiRTVEFURS9waWRzIgpSVU5MT0c9IiRTVEFURS9ydW4ubG9nIgpta2RpciAtcCAiJFNUQVRFIgoKRUdSRVNTPSJ0b3IiOyBQUk9YWV9VUkw9IiI7IFNPQ0tTX1BPUlQ9NDAwMDA7IEhUVFBfUE9SVD00MDAwMTsgV0VCX1BPUlQ9NDA5NgojIHNoZWxsY2hlY2sgZGlzYWJsZT1TQzEwOTAKWyAtZiAiJENPTkYiIF0gJiYgLiAiJENPTkYiCgpDMD0kJ1wwMzNbMG0nOyBCPSQnXDAzM1sxbSc7IEQ9JCdcMDMzWzI7MzdtJwpDWT0kJ1wwMzNbMzg7NTs0NW0nOyBHUj0kJ1wwMzNbMzg7NTs0Mm0nOyBZRT0kJ1wwMzNbMzg7NTsyMTRtJzsgUkQ9JCdcMDMzWzM4OzU7MjAzbSc7IFdIPSQnXDAzM1s5N20nCgpsb2coKSB7IHByaW50ZiAnJXMgJXNcbicgIiQoZGF0ZSAnKyVGICVUJykiICIkKiIgPj4gIiRMT0ciOyB9CnNhbHZhcigpIHsgcHJpbnRmICdFR1JFU1M9JXNcblBST1hZX1VSTD0lc1xuJyAiJEVHUkVTUyIgIiRQUk9YWV9VUkwiID4gIiRDT05GIjsgfQp0ZW0oKSB7IGNvbW1hbmQgLXYgIiQxIiA+L2Rldi9udWxsIDI+JjE7IH0KcG9ydGEoKSB7IChleGVjIDM8Pi9kZXYvdGNwLzEyNy4wLjAuMS8iJDEiKSAyPi9kZXYvbnVsbCAmJiB7IGV4ZWMgMzwmLSAzPiYtOyByZXR1cm4gMDsgfTsgcmV0dXJuIDE7IH0Kdml2bygpIHsgcGdyZXAgLWYgIiQxIiA+L2Rldi9udWxsIDI+JjE7IH0KCmlwX2F0dWFsKCkgewogICAgbG9jYWwgaXA9IiIKICAgIGlmIFsgIiRFR1JFU1MiID0gdG9yIF0gfHwgWyAiJEVHUkVTUyIgPSB3YXJwIF07IHRoZW4KICAgICAgICBpcD0kKGN1cmwgLWZzUyAtbSAxMCAtLXNvY2tzNS1ob3N0bmFtZSAiMTI3LjAuMC4xOiRTT0NLU19QT1JUIiBodHRwczovL2FwaS5pcGlmeS5vcmcgMj4vZGV2L251bGwpCiAgICBmaQogICAgWyAtbiAiJGlwIiBdIHx8IGlwPSQoY3VybCAtZnNTIC1tIDggaHR0cHM6Ly9hcGkuaXBpZnkub3JnIDI+L2Rldi9udWxsKQogICAgcHJpbnRmICclcycgIiR7aXA6LT99Igp9CgptYXRhcigpIHsKICAgIFsgLWYgIiRQSURGIiBdIHx8IHJldHVybiAwCiAgICB3aGlsZSByZWFkIC1yIHA7IGRvIFsgLW4gIiR7cDotfSIgXSAmJiBraWxsICIkcCIgMj4vZGV2L251bGw7IGRvbmUgPCAiJFBJREYiCiAgICA6ID4gIiRQSURGIgp9Cgp0b3Jfc3ViaXIoKSB7CiAgICBpZiAhIHRlbSB0b3I7IHRoZW4gcHJpbnRmICclcyB0b3IgbmFvIGluc3RhbGFkbyAodHVya2lhIHVwZGF0ZSlcbicgIiRSRCIgPiYyOyByZXR1cm4gMTsgZmkKICAgIHZpdm8gJ150b3IgLWYgL2V0Yy90b3IvdG9ycmMnIHx8IHsgdG9yIC1mIC9ldGMvdG9yL3RvcnJjID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIjsgfQogICAgZm9yIF8gaW4gJChzZXEgMSA0NSk7IGRvIHBvcnRhIDkwNTAgJiYgYnJlYWs7IHNsZWVwIDE7IGRvbmUKICAgIHBvcnRhIDkwNTAgfHwgeyBwcmludGYgJyVzIHRvciBuYW8gYWJyaXUgYSA5MDUwXG4nICIkUkQiID4mMjsgcmV0dXJuIDE7IH0KICAgIHRlbSBwcml2b3h5ICYmIHsgdml2byBwcml2b3h5IHx8IHsgcHJpdm94eSAvZXRjL3ByaXZveHkvY29uZmlnID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIjsgfTsgfQogICAgcGtpbGwgLWYgInNvY2F0IFRDUC1MSVNURU46JFNPQ0tTX1BPUlQiIDI+L2Rldi9udWxsCiAgICBzb2NhdCBUQ1AtTElTVEVOOiRTT0NLU19QT1JULGZvcmsscmV1c2VhZGRyIFRDUDoxMjcuMC4wLjE6OTA1MCA+L2Rldi9udWxsIDI+JjEgJiBlY2hvICQhID4+ICIkUElERiIKICAgIHNvY2F0IFRDUC1MSVNURU46JEhUVFBfUE9SVCxmb3JrLHJldXNlYWRkciBUQ1A6MTI3LjAuMC4xOjgxMTggPi9kZXYvbnVsbCAyPiYxICYgZWNobyAkISA+PiAiJFBJREYiCiAgICBzbGVlcCAxCiAgICBsb2cgInRvciBubyBhciDCtyA5MDUwIC0+ICRTT0NLU19QT1JUIgp9Cgp0b3JfZ2lyYXIoKSB7CiAgICBsb2NhbCBjaz0vdmFyL2xpYi90b3IvY29udHJvbF9hdXRoX2Nvb2tpZQogICAgWyAtciAiJGNrIiBdIHx8IHJldHVybiAzCiAgICBweXRob24zIC0gIiRjayIgPDwnUFknIDI+L2Rldi9udWxsIHx8IHJldHVybiAzCmltcG9ydCBzb2NrZXQsIHN5cywgYmluYXNjaWkKYyA9IG9wZW4oc3lzLmFyZ3ZbMV0sICdyYicpLnJlYWQoKQpzID0gc29ja2V0LmNyZWF0ZV9jb25uZWN0aW9uKCgiMTI3LjAuMC4xIiwgOTA1MSksIHRpbWVvdXQ9OCkKcy5zZW5kYWxsKGInQVVUSEVOVElDQVRFICcgKyBiaW5hc2NpaS5oZXhsaWZ5KGMpICsgYidcclxuJykKaWYgbm90IHMucmVjdigyNTYpLnN0YXJ0c3dpdGgoYicyNTAnKTogc3lzLmV4aXQoMykKcy5zZW5kYWxsKGInU0lHTkFMIE5FV05ZTVxyXG4nKQpzeXMuZXhpdCgwIGlmIHMucmVjdigyNTYpLnN0YXJ0c3dpdGgoYicyNTAnKSBlbHNlIDMpClBZCn0KCndhcnBfc3ViaXIoKSB7CiAgICB0ZW0gd2djZiAmJiB0ZW0gd2lyZXByb3h5IHx8IHsgcHJpbnRmICclcyB3YXJwIGluY29tcGxldG8gKHR1cmtpYSB1cGRhdGUpXG4nICIkUkQiID4mMjsgcmV0dXJuIDE7IH0KICAgIGxvY2FsIGQ9IiRTVEFURS93YXJwIjsgbWtkaXIgLXAgIiRkIgogICAgY2QgIiRkIiB8fCByZXR1cm4gMQogICAgWyAtZiB3Z2NmLWFjY291bnQudG9tbCBdIHx8IHdnY2YgcmVnaXN0ZXIgLS1hY2NlcHQtdG9zID4vZGV2L251bGwgMj4mMQogICAgd2djZiBnZW5lcmF0ZSA+L2Rldi9udWxsIDI+JjEKICAgIFsgLWYgd2djZi1wcm9maWxlLmNvbmYgXSB8fCB7IHByaW50ZiAnJXMgcGVyZmlsIGRvIHdhcnAgbmFvIGdlcm91XG4nICIkUkQiID4mMjsgcmV0dXJuIDE7IH0KICAgIGF3ayAtdiBwPSIkU09DS1NfUE9SVCIgJwogICAgICAgIEJFR0lOIHsgcHJpbnQgIltJbnRlcmZhY2VdIiB9CiAgICAgICAgL14oUHJpdmF0ZUtleXxBZGRyZXNzfEROU3xNVFV8UHVibGljS2V5fEVuZHBvaW50KS8geyBwcmludDsgbmV4dCB9CiAgICAgICAgRU5EIHsgcHJpbnQgIiI7IHByaW50ICJbU29ja3M1XSI7IHByaW50ICJCaW5kQWRkcmVzcyA9IDEyNy4wLjAuMToiIHAgfQogICAgJyB3Z2NmLXByb2ZpbGUuY29uZiA+IHdpcmVwcm94eS5jb25mCiAgICBwa2lsbCAtZiAid2lyZXByb3h5IC1jIiAyPi9kZXYvbnVsbAogICAgd2lyZXByb3h5IC1jIHdpcmVwcm94eS5jb25mID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIgogICAgZm9yIF8gaW4gJChzZXEgMSAyNSk7IGRvIHBvcnRhICIkU09DS1NfUE9SVCIgJiYgYnJlYWs7IHNsZWVwIDE7IGRvbmUKICAgIHBvcnRhICIkU09DS1NfUE9SVCIgfHwgeyBwcmludGYgJyVzIHdpcmVwcm94eSBuYW8gYWJyaXVcbicgIiRSRCIgPiYyOyByZXR1cm4gMTsgfQogICAgcGtpbGwgLWYgInNvY2F0IFRDUC1MSVNURU46JEhUVFBfUE9SVCIgMj4vZGV2L251bGwKICAgIHNvY2F0IFRDUC1MSVNURU46JEhUVFBfUE9SVCxmb3JrLHJldXNlYWRkciBUQ1A6MTI3LjAuMC4xOiRTT0NLU19QT1JUID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIgogICAgc2xlZXAgMQogICAgbG9nICJ3YXJwIG5vIGFyIMK3ICRTT0NLU19QT1JUIgp9Cgp3YXJwX2dpcmFyKCkgewogICAgcm0gLWYgIiRTVEFURS93YXJwL3dnY2YtYWNjb3VudC50b21sIiAiJFNUQVRFL3dhcnAvd2djZi1wcm9maWxlLmNvbmYiCiAgICBwa2lsbCAtZiAid2lyZXByb3h5IC1jIiAyPi9kZXYvbnVsbAogICAgc2xlZXAgMQogICAgd2FycF9zdWJpcgp9CgpzdWJpcigpIHsKICAgIG1hdGFyCiAgICBjYXNlICIkRUdSRVNTIiBpbgogICAgICAgIHRvcikgdG9yX3N1YmlyIDs7CiAgICAgICAgd2FycCkgd2FycF9zdWJpciA7OwogICAgICAgIHByb3h5fG5vbmUpIDogOzsKICAgIGVzYWMKfQoKZ2lyYXIoKSB7CiAgICBjYXNlICIkRUdSRVNTIiBpbgogICAgICAgIHRvcikgdG9yX2dpcmFyICYmIGxvZyAidG9yOiBuZXdueW0iIHx8IHsgcHJpbnRmICcgICVzZ2lybyBmYWxob3Ulc1xuJyAiJFJEIiAiJEMwIjsgcmV0dXJuIDE7IH0gOzsKICAgICAgICB3YXJwKSB3YXJwX2dpcmFyICYmIGxvZyAid2FycDogY29udGEgbm92YSIgOzsKICAgICAgICAqKSBwcmludGYgJyAgJXNzZW0gcm90YcOnw6NvIHBhcmEgJXMlc1xuJyAiJEQiICIkRUdSRVNTIiAiJEMwIjsgcmV0dXJuIDEgOzsKICAgIGVzYWMKICAgIHNsZWVwIDIKICAgIHByaW50ZiAnICBpcDogJXNcbicgIiQoaXBfYXR1YWwpIgp9CgpleHBvcnRhcigpIHsKICAgIGNhc2UgIiRFR1JFU1MiIGluCiAgICAgICAgdG9yfHdhcnApCiAgICAgICAgICAgIGV4cG9ydCBBTExfUFJPWFk9InNvY2tzNTovLzEyNy4wLjAuMTokU09DS1NfUE9SVCIgYWxsX3Byb3h5PSJzb2NrczU6Ly8xMjcuMC4wLjE6JFNPQ0tTX1BPUlQiCiAgICAgICAgICAgIGV4cG9ydCBIVFRQX1BST1hZPSJodHRwOi8vMTI3LjAuMC4xOiRIVFRQX1BPUlQiIEhUVFBTX1BST1hZPSJodHRwOi8vMTI3LjAuMC4xOiRIVFRQX1BPUlQiCiAgICAgICAgICAgIGV4cG9ydCBodHRwX3Byb3h5PSIkSFRUUF9QUk9YWSIgaHR0cHNfcHJveHk9IiRIVFRQU19QUk9YWSIKICAgICAgICAgICAgOzsKICAgICAgICBwcm94eSkKICAgICAgICAgICAgZXhwb3J0IEFMTF9QUk9YWT0iJFBST1hZX1VSTCIgYWxsX3Byb3h5PSIkUFJPWFlfVVJMIgogICAgICAgICAgICBleHBvcnQgSFRUUF9QUk9YWT0iJFBST1hZX1VSTCIgSFRUUFNfUFJPWFk9IiRQUk9YWV9VUkwiCiAgICAgICAgICAgIGV4cG9ydCBodHRwX3Byb3h5PSIkUFJPWFlfVVJMIiBodHRwc19wcm94eT0iJFBST1hZX1VSTCIKICAgICAgICAgICAgOzsKICAgICAgICAqKSA6IDs7CiAgICBlc2FjCn0KClBBVF9HSVJBPSd1c2FnZSBsaW1pdHxvdXQgb2YgdXNhZ2V8aW5zdWZmaWNpZW50IGNyZWRpdHN8cGF5bWVudCByZXF1aXJlZHxpcCAoaXMgKT9ibG9ja2VkfGJsb2NrZWQgaXB8NDAzLipyZWdpb258cmVnaW9uLio0MDN8cXVvdGEuP2V4Y2VlZGVkfHNzbCBoYW5kc2hha2UgZmFpbGVkfG5ldF9lcnJvciAtWzAtOV0rJwpQQVRfTkFPPSdjb21wYWN0aW9ufGNvbnRleHQgbGVuZ3RoIGV4Y2VlZGVkfG1heGltdW0gY29udGV4dHxtb2RlbCBub3QgZm91bmR8aW52YWxpZCBtb2RlbHxjb250ZW50IHBvbGljeScKCiMgcm9kYSBvIG9wZW5jb2RlIHZpZ2lhbmRvIG8gbG9nOiBsaW1pdGUgLT4gZ2lyYSAtPiBzZWd1ZQp2aWdpYXIoKSB7CiAgICA6ID4gIiRSVU5MT0ciCiAgICAoIGV4cG9ydGFyOyBleGVjICIkQCIgKSAyPiYxIHwgdGVlIC1hICIkUlVOTE9HIiAmCiAgICBsb2NhbCB0cD0kISBnaXJvcz0wCiAgICBlY2hvICIkdHAiID4+ICIkUElERiIKICAgIHdoaWxlIGtpbGwgLTAgIiR0cCIgMj4vZGV2L251bGw7IGRvCiAgICAgICAgc2xlZXAgMwogICAgICAgIGlmIGdyZXAgLUVxaSAiJFBBVF9HSVJBIiAiJFJVTkxPRyIgMj4vZGV2L251bGw7IHRoZW4KICAgICAgICAgICAgaWYgZ3JlcCAtRXFpICIkUEFUX05BTyIgIiRSVU5MT0ciIDI+L2Rldi9udWxsOyB0aGVuCiAgICAgICAgICAgICAgICA6ID4gIiRSVU5MT0ciCiAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgIGdpcm9zPSQoKGdpcm9zKzEpKQogICAgICAgICAgICAgICAgcHJpbnRmICdcbiAgJXPihrsgbGltaXRlIMK3IGdpcmFuZG8gJXMgwrcgZ2lybyAlcyVzXG5cbicgIiRZRSIgIiRFR1JFU1MiICIkZ2lyb3MiICIkQzAiCiAgICAgICAgICAgICAgICBnaXJhcgogICAgICAgICAgICAgICAgc2xlZXAgMgogICAgICAgICAgICAgICAgOiA+ICIkUlVOTE9HIgogICAgICAgICAgICBmaQogICAgICAgIGZpCiAgICBkb25lCiAgICB3YWl0ICIkdHAiIDI+L2Rldi9udWxsCn0KCmVzdGFkb19yb3RhKCkgewogICAgbG9jYWwgdD1wYXJhZG8gdz1wYXJhZG8gcD1wYXJhZG8KICAgIHZpdm8gJ150b3IgLWYgL2V0Yy90b3IvdG9ycmMnICYmIHQ9YXRpdm8KICAgIHZpdm8gJ3dpcmVwcm94eSAtYycgJiYgdz1hdGl2bwogICAgdml2byBwcml2b3h5ICYmIHA9YXRpdm8KICAgIHByaW50ZiAnICAlLThzICVzJS02cyVzICAlLThzICVzJS02cyVzICAlLThzICVzJS02cyVzXG4nIFwKICAgICAgICAidG9yIiAiJCggWyAkdCA9IGF0aXZvIF0gJiYgcHJpbnRmICclcycgIiRHUiIgfHwgcHJpbnRmICclcycgIiREIikiICIkdCIgIiRDMCIgXAogICAgICAgICJ3YXJwIiAiJCggWyAkdyA9IGF0aXZvIF0gJiYgcHJpbnRmICclcycgIiRHUiIgfHwgcHJpbnRmICclcycgIiREIikiICIkdyIgIiRDMCIgXAogICAgICAgICJwcml2b3h5IiAiJCggWyAkcCA9IGF0aXZvIF0gJiYgcHJpbnRmICclcycgIiRHUiIgfHwgcHJpbnRmICclcycgIiREIikiICIkcCIgIiRDMCIKfQoKY2FiZWNhbGhvKCkgewogICAgcHJpbnRmICclcyAgdHVya2lhICVzJXMgICBvcGVuY29kZSDCtyB0b3Igwrcgd2FycCVzXG4nICIkQ1kkQiIgIiRWRVIiICIkRCIgIiRDMCIKICAgIHByaW50ZiAnICAlc2VncmVzcyVzICVzJXMlcyAgICAlc2lwJXMgJXNcbicgIiREIiAiJEMwIiAiJFdIIiAiJEVHUkVTUyIgIiRDMCIgIiREIiAiJEMwIiAiJChpcF9hdHVhbCkiCiAgICBlc3RhZG9fcm90YQogICAgcHJpbnRmICdcbicKfQoKbWVudSgpIHsKICAgIHdoaWxlIHRydWU7IGRvCiAgICAgICAgY2xlYXIgMj4vZGV2L251bGwgfHwgdHJ1ZQogICAgICAgIGNhYmVjYWxobwogICAgICAgIHByaW50ZiAnICAlczElcyBhYnJpciBvcGVuY29kZVxuJyAiJEdSIiAiJEMwIgogICAgICAgIHByaW50ZiAnICAlczIlcyBhYnJpciBvcGVuY29kZSB3ZWIgKDEyNy4wLjAuMTolcylcbicgIiRHUiIgIiRDMCIgIiRXRUJfUE9SVCIKICAgICAgICBwcmludGYgJyAgJXMzJXMgY29udmVyc2FyIChvcGVuY29kZSBydW4pXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzNCVzIHNhw61kYTogdG9yXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzNSVzIHNhw61kYTogd2FycFxuJyAiJEdSIiAiJEMwIgogICAgICAgIHByaW50ZiAnICAlczYlcyBzYcOtZGE6IHByb3h5IHByw7NwcmlvXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzNyVzIHNhw61kYTogZGlyZXRvXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzOCVzIGdpcmFyIGlwXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzOSVzIHZlcmlmaWNhciBhbWJpZW50ZVxuJyAiJEdSIiAiJEMwIgogICAgICAgIHByaW50ZiAnICAlczEwJXMgYXR1YWxpemFyXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzMTElcyB2ZXIgbG9nXG4nICIkR1IiICIkQzAiCiAgICAgICAgcHJpbnRmICcgICVzMCVzIHNhaXJcblxuICAnICIkR1IiICIkQzAiCiAgICAgICAgcmVhZCAtciBvcAogICAgICAgIGNhc2UgIiRvcCIgaW4KICAgICAgICAgICAgMSkgc3ViaXI7IGV4cG9ydGFyOyB2aWdpYXIgb3BlbmNvZGUgOzsKICAgICAgICAgICAgMikgc3ViaXI7IGV4cG9ydGFyOyBvcGVuY29kZSB3ZWIgLS1ob3N0bmFtZSAxMjcuMC4wLjEgLS1wb3J0ICIkV0VCX1BPUlQiIDs7CiAgICAgICAgICAgIDMpIHByaW50ZiAnICBtZW5zYWdlbTogJzsgcmVhZCAtciBtOyBzdWJpcjsgdmlnaWFyIG9wZW5jb2RlIHJ1biAiJG0iIDs7CiAgICAgICAgICAgIDQpIEVHUkVTUz10b3I7IHNhbHZhcjsgc3ViaXI7IHByaW50ZiAnICAlc3RvciBwcm9udG8lc1xuJyAiJEdSIiAiJEMwIjsgc2xlZXAgMSA7OwogICAgICAgICAgICA1KSBFR1JFU1M9d2FycDsgc2FsdmFyOyBzdWJpcjsgcHJpbnRmICcgICVzd2FycCBwcm9udG8lc1xuJyAiJEdSIiAiJEMwIjsgc2xlZXAgMSA7OwogICAgICAgICAgICA2KSBwcmludGYgJyAgdXJsIChzb2NrczU6Ly8gb3UgaHR0cDovLyk6ICc7IHJlYWQgLXIgdTsgUFJPWFlfVVJMPSIkdSI7IEVHUkVTUz1wcm94eTsgc2FsdmFyOyBwcmludGYgJyAgJXNwcm94eSBzYWx2byVzXG4nICIkR1IiICIkQzAiOyBzbGVlcCAxIDs7CiAgICAgICAgICAgIDcpIEVHUkVTUz1ub25lOyBzYWx2YXI7IG1hdGFyOyBwcmludGYgJyAgJXNkaXJldG8lc1xuJyAiJEdSIiAiJEMwIjsgc2xlZXAgMSA7OwogICAgICAgICAgICA4KSBnaXJhcjsgc2xlZXAgMSA7OwogICAgICAgICAgICA5KSB2ZXJpZmljYXIgOzsKICAgICAgICAgICAgMTApIGF0dWFsaXphciA7OwogICAgICAgICAgICAxMSkgbGVzcyAiJExPRyIgMj4vZGV2L251bGwgfHwgY2F0ICIkTE9HIiAyPi9kZXYvbnVsbCB8fCBlY2hvICcgIHNlbSBsb2cnIDs7CiAgICAgICAgICAgIDApIGV4aXQgMCA7OwogICAgICAgIGVzYWMKICAgICAgICBwcmludGYgJ1xuICAlc2VudGVyIHBhcmEgdm9sdGFyJXMnICIkRCIgIiRDMCI7IHJlYWQgLXIgXwogICAgZG9uZQp9Cgp2ZXJpZmljYXIoKSB7CiAgICBsb2NhbCBmYWxoYXM9MAogICAgcHJpbnRmICdcbiVzICB2ZXJpZmljYWNhbyVzXG5cbicgIiRCIiAiJEMwIgogICAgZm9yIHQgaW4gY3VybCBnaXQgcHl0aG9uMyBub2RlIG5wbSBwbnBtIG9wZW5jb2RlIHRvciBwcml2b3h5IHNvY2F0IHdnY2Ygd2lyZXByb3h5IGpxOyBkbwogICAgICAgIGlmIHRlbSAiJHQiOyB0aGVuCiAgICAgICAgICAgIHByaW50ZiAnICAlc+KckyVzICUtMTBzICVzXG4nICIkR1IiICIkQzAiICIkdCIgIiQoIiR0IiAtLXZlcnNpb24gMj4mMSB8IGhlYWQgLTEgfCBjdXQgLWMxLTUyKSIKICAgICAgICBlbHNlCiAgICAgICAgICAgIHByaW50ZiAnICAlc+KclyVzICUtMTBzICVzYXVzZW50ZSVzXG4nICIkUkQiICIkQzAiICIkdCIgIiREIiAiJEMwIjsgZmFsaGFzPSQoKGZhbGhhcysxKSkKICAgICAgICBmaQogICAgZG9uZQogICAgcHJpbnRmICdcbicKICAgIHByaW50ZiAnICAlLTEycyAlc1xuJyAiZWdyZXNzIiAiJEVHUkVTUyIKICAgIHByaW50ZiAnICAlLTEycyAlc1xuJyAiaXAgc2HDrWRhIiAiJChpcF9hdHVhbCkiCiAgICBwcmludGYgJyAgJS0xMnMgJXNcbicgInBvcnRhIGxvY2FsIiAiJFNPQ0tTX1BPUlQiCiAgICBwcmludGYgJyAgJS0xMnMgJXNcbicgInByZXNldHMiICIkKGxzICIkSE9NRS8uY29uZmlnL29wZW5jb2RlL2FnZW50IiAyPi9kZXYvbnVsbCB8IHdjIC1sKSBhcnF1aXZvKHMpIgogICAgcHJpbnRmICdcbicKICAgIGlmIFsgIiRmYWxoYXMiIC1lcSAwIF07IHRoZW4KICAgICAgICBwcmludGYgJyAgJXN0dWRvIG5vIGx1Z2FyJXNcbicgIiRHUiIgIiRDMCIKICAgIGVsc2UKICAgICAgICBwcmludGYgJyAgJXMlcyBhdXNlbnRlKHMpIOKAlCByb2RlOiB0dXJraWEgdXBkYXRlJXNcbicgIiRZRSIgIiRmYWxoYXMiICIkQzAiCiAgICBmaQogICAgbG9nICJ2ZXJpZnk6ICRmYWxoYXMgZmFsaGEocykiCn0KCmF0dWFsaXphcigpIHsKICAgIHByaW50ZiAnICAlc2F0dWFsaXphbmRvJXNcbicgIiREIiAiJEMwIgogICAgYXB0LWdldCB1cGRhdGUgLXFxICYmIGFwdC1nZXQgaW5zdGFsbCAteSAtcXEgLS1uby1pbnN0YWxsLXJlY29tbWVuZHMgdG9yIHByaXZveHkgc29jYXQganEgY3VybCA+L2Rldi9udWxsIDI+JjEKICAgIHRlbSBwbnBtICYmIHBucG0gYWRkIC1nIHBucG1AbGF0ZXN0ID4vZGV2L251bGwgMj4mMQogICAgaWYgdGVtIG9wZW5jb2RlOyB0aGVuCiAgICAgICAgcHJpbnRmICcgIG9wZW5jb2RlICVzXG4nICIkKG9wZW5jb2RlIC0tdmVyc2lvbiAyPi9kZXYvbnVsbCB8IGhlYWQgLTEpIgogICAgZWxzZQogICAgICAgIGN1cmwgLWZzU0wgaHR0cHM6Ly9vcGVuY29kZS5haS92Mi9pbnN0YWxsIHwgYmFzaCA+L2Rldi9udWxsIDI+JjEKICAgICAgICBwcmludGYgJyAgb3BlbmNvZGUgJXNcbicgIiQob3BlbmNvZGUgLS12ZXJzaW9uIDI+L2Rldi9udWxsIHwgaGVhZCAtMSkiCiAgICBmaQogICAgcHJpbnRmICcgICVzcHJvbnRvJXNcbicgIiRHUiIgIiRDMCIKfQoKY2FzZSAiJHsxOi1tZW51fSIgaW4KICAgIG1lbnV8IiIpIG1lbnUgOzsKICAgIHJ1bikgc2hpZnQ7IHN1YmlyOyBleHBvcnRhcjsgdmlnaWFyIG9wZW5jb2RlIHJ1biAiJEAiIDs7CiAgICB3ZWIpIHN1YmlyOyBleHBvcnRhcjsgZXhlYyBvcGVuY29kZSB3ZWIgLS1ob3N0bmFtZSAxMjcuMC4wLjEgLS1wb3J0ICIkV0VCX1BPUlQiIDs7CiAgICBzZXJ2ZSkgc3ViaXI7IGV4cG9ydGFyOyBleGVjIG9wZW5jb2RlIHNlcnZlIC0taG9zdG5hbWUgMTI3LjAuMC4xIC0tcG9ydCAiJFdFQl9QT1JUIiA7OwogICAgY2hhdCkgc2hpZnQ7IHN1YmlyOyBleHBvcnRhcjsgdmlnaWFyIG9wZW5jb2RlIHJ1biAiJEAiIDs7CiAgICBlZ3Jlc3MpCiAgICAgICAgY2FzZSAiJHsyOi19IiBpbgogICAgICAgICAgICB0b3J8d2FycHxwcm94eXxub25lKSBFR1JFU1M9IiQyIjsgc2FsdmFyOyBzdWJpcjsgcHJpbnRmICdlZ3Jlc3M6ICVzIMK3IGlwOiAlc1xuJyAiJEVHUkVTUyIgIiQoaXBfYXR1YWwpIiA7OwogICAgICAgICAgICAqKSBwcmludGYgJ3VzbzogdHVya2lhIGVncmVzcyB0b3J8d2FycHxwcm94eXxub25lXG4nIDs7CiAgICAgICAgZXNhYyA7OwogICAgcm90YXRlKSBnaXJhciA7OwogICAgc3RhdHVzKSBjYWJlY2FsaG8gOzsKICAgIHZlcmlmeXx2ZXJpZmljYXIpIHZlcmlmaWNhciA7OwogICAgdXBkYXRlfGF0dWFsaXphcikgYXR1YWxpemFyIDs7CiAgICBsb2cpIHRhaWwgLW4gNDAgIiRMT0ciIDI+L2Rldi9udWxsIHx8IGVjaG8gInNlbSBsb2ciIDs7CiAgICBzdG9wKSBtYXRhcjsgcGtpbGwgLXggdG9yIDI+L2Rldi9udWxsOyBwa2lsbCAteCBwcml2b3h5IDI+L2Rldi9udWxsOyBwa2lsbCAtZiAnd2lyZXByb3h5IC1jJyAyPi9kZXYvbnVsbDsgZWNobyBwYXJhZG8gOzsKICAgIGFqdWRhfGhlbHB8LWh8LS1oZWxwKQogICAgICAgIGNhdCA8PCdUWFQnCnR1cmtpYSDigJQgaW50ZXJmYWNlIGRvIGFnZW50ZSBubyB1YnVudHUgKHByb290KQoKICB0dXJraWEgICAgICAgICAgICAgICAgICAgIG1lbnUKICB0dXJraWEgcnVuICJtZW5zYWdlbSIgICAgIG9wZW5jb2RlIHJ1biwgY29tIHZpZ2lhIGRlIGxpbWl0ZQogIHR1cmtpYSB3ZWIgICAgICAgICAgICAgICAgb3BlbmNvZGUgd2ViIGVtIDEyNy4wLjAuMTo0MDk2CiAgdHVya2lhIHNlcnZlICAgICAgICAgICAgICBzZXJ2aWRvciBoZWFkbGVzcwogIHR1cmtpYSBlZ3Jlc3MgdG9yfHdhcnB8cHJveHl8bm9uZQogIHR1cmtpYSByb3RhdGUgICAgICAgICAgICAgZ2lyYSBvIGlwCiAgdHVya2lhIHN0YXR1cyAgICAgICAgICAgICBlc3RhZG8gZGFzIHJvdGFzCiAgdHVya2lhIHZlcmlmeSAgICAgICAgICAgICBjb25mZXJlIGFzIGZlcnJhbWVudGFzCiAgdHVya2lhIHVwZGF0ZSAgICAgICAgICAgICBhdHVhbGl6YSBvcGVuY29kZSBlIHBhY290ZXMKICB0dXJraWEgbG9nICAgICAgICAgICAgICAgIMO6bHRpbWFzIGxpbmhhcwogIHR1cmtpYSBzdG9wICAgICAgICAgICAgICAgZGVycnViYSB0b3IsIHByaXZveHksIHdpcmVwcm94eQpUWFQKICAgICAgICA7OwogICAgKikgcHJpbnRmICdjb21hbmRvIGRlc2NvbmhlY2lkbzogJXMgKHR1cmtpYSBhanVkYSlcbicgIiQxIiA7Owplc2FjCg=="
+TURKIA_B64="IyEvdXNyL2Jpbi9lbnYgYmFzaAojIHR1cmtpYSAyLjAgwrcgYWJyZSBvIG9wZW5jb2RlIGRpcmV0bywgd2FycCBubyBmdW5kbywgcmV0b21hZGEgYXV0b23DoXRpY2Egbm8gbGltaXRlCnNldCAtdW8gcGlwZWZhaWwKClZFUj0iMi4wLjAiClNUQVRFPSIke1RVUktJQV9TVEFURTotJEhPTUUvLmNvbmZpZy90dXJraWF9IgpDT05GPSIkU1RBVEUvY29uZmlnLmVudiIKTE9HPSIkU1RBVEUvdHVya2lhLmxvZyIKUElERj0iJFNUQVRFL3BpZHMiCkVOVkY9IiRTVEFURS9lbnYiClNFU1NBTz0idHVya2lhIgpTT0NLUz00MDAwMApIVFRQPTQwMDAxCkVTUEVSQT0iJHtUVVJLSUFfRVNQRVJBOi0xMn0iCkVHUkVTUz0id2FycCIKUFJPWFlfVVJMPSIiCm1rZGlyIC1wICIkU1RBVEUiCiMgc2hlbGxjaGVjayBkaXNhYmxlPVNDMTA5MApbIC1mICIkQ09ORiIgXSAmJiAuICIkQ09ORiIKCkMwPSQnXDAzM1swbSc7IEI9JCdcMDMzWzFtJzsgRD0kJ1wwMzNbMjszN20nCkNZPSQnXDAzM1szODs1OzQ1bSc7IEdSPSQnXDAzM1szODs1OzQybSc7IFlFPSQnXDAzM1szODs1OzIxNG0nOyBSRD0kJ1wwMzNbMzg7NTsyMDNtJwoKIyBsaW1pdGUgZG8gcGxhbm8gZ3JhdHVpdG86IGdpcmEgbyBJUCBlIG1hbmRhIGNvbnRpbnVlClBBVF9HSVJBPSd1c2FnZSBsaW1pdHxvdXQgb2YgdXNhZ2V8aW5zdWZmaWNpZW50IGNyZWRpdHN8cGF5bWVudCByZXF1aXJlZHxxdW90YS4/ZXhjZWVkZWR8ZnJlZSB1c2FnZXx1c2VkIHRvZGF5fGZyZWUgbWVzc2FnZXN8c3Vic2NyaWJlIHRvIG9wZW5jb2RlfGlwIChpcyApP2Jsb2NrZWR8YmxvY2tlZCBpcHw0MDMuKnJlZ2lvbnxyZWdpb24uKjQwM3xyYXRlIGxpbWl0fHJhdGVfbGltaXR8dG9vIG1hbnkgcmVxdWVzdHN8c3RhdHVzKENvZGUpP1s9OiBdKjQyOXxIVFRQIDQyOXxzc2wgaGFuZHNoYWtlIGZhaWxlZHxuZXRfZXJyb3IgLVswLTldKycKUEFUX05BTz0nY29tcGFjdGlvbnxjb250ZXh0IGxlbmd0aCBleGNlZWRlZHxtYXhpbXVtIGNvbnRleHR8bW9kZWwgbm90IGZvdW5kfGludmFsaWQgbW9kZWx8Y29udGVudCBwb2xpY3l8Y29udGVudF9wb2xpY3knCgpsb2coKSB7IHByaW50ZiAnJXMgJXNcbicgIiQoZGF0ZSAnKyVGICVUJykiICIkKiIgPj4gIiRMT0ciOyB9CnNhbHZhcigpIHsgcHJpbnRmICdFR1JFU1M9JXNcblBST1hZX1VSTD0lc1xuRVNQRVJBPSVzXG4nICIkRUdSRVNTIiAiJFBST1hZX1VSTCIgIiRFU1BFUkEiID4gIiRDT05GIjsgfQp0ZW0oKSB7IGNvbW1hbmQgLXYgIiQxIiA+L2Rldi9udWxsIDI+JjE7IH0KcG9ydGEoKSB7IChleGVjIDM8Pi9kZXYvdGNwLzEyNy4wLjAuMS8iJDEiKSAyPi9kZXYvbnVsbCAmJiB7IGV4ZWMgMzwmLSAzPiYtOyByZXR1cm4gMDsgfTsgcmV0dXJuIDE7IH0Kdml2bygpIHsgcGdyZXAgLWYgIiQxIiA+L2Rldi9udWxsIDI+JjE7IH0KCm1hdGFyKCkgewogICAgWyAtZiAiJFBJREYiIF0gfHwgcmV0dXJuIDAKICAgIHdoaWxlIHJlYWQgLXIgcDsgZG8gWyAtbiAiJHtwOi19IiBdICYmIGtpbGwgIiRwIiAyPi9kZXYvbnVsbDsgZG9uZSA8ICIkUElERiIKICAgIDogPiAiJFBJREYiCn0KCnRvcl9zdWJpcigpIHsKICAgIHRlbSB0b3IgfHwgeyBsb2cgInRvciBhdXNlbnRlIjsgcmV0dXJuIDE7IH0KICAgIHZpdm8gJ150b3IgLWYgL2V0Yy90b3IvdG9ycmMnIHx8IHsgdG9yIC1mIC9ldGMvdG9yL3RvcnJjID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIjsgfQogICAgZm9yIF8gaW4gJChzZXEgMSAyNSk7IGRvIHBvcnRhIDkwNTAgJiYgYnJlYWs7IHNsZWVwIDE7IGRvbmUKICAgIHBvcnRhIDkwNTAgfHwgeyBsb2cgInRvciBuYW8gYWJyaXUgOTA1MCI7IHJldHVybiAxOyB9CiAgICB0ZW0gcHJpdm94eSAmJiB7IHZpdm8gcHJpdm94eSB8fCB7IHByaXZveHkgL2V0Yy9wcml2b3h5L2NvbmZpZyA+L2Rldi9udWxsIDI+JjEgJiBlY2hvICQhID4+ICIkUElERiI7IH07IH0KICAgIHBraWxsIC1mICJzb2NhdCBUQ1AtTElTVEVOOiRTT0NLUyIgMj4vZGV2L251bGwKICAgIHNvY2F0IFRDUC1MSVNURU46JFNPQ0tTLGZvcmsscmV1c2VhZGRyIFRDUDoxMjcuMC4wLjE6OTA1MCA+L2Rldi9udWxsIDI+JjEgJiBlY2hvICQhID4+ICIkUElERiIKICAgIHNvY2F0IFRDUC1MSVNURU46JEhUVFAsZm9yayxyZXVzZWFkZHIgVENQOjEyNy4wLjAuMTo4MTE4ID4vZGV2L251bGwgMj4mMSAmIGVjaG8gJCEgPj4gIiRQSURGIgogICAgc2xlZXAgMQogICAgbG9nICJ0b3IgcHJvbnRvIgp9Cgp0b3JfZ2lyYXIoKSB7CiAgICBsb2NhbCBjaz0vdmFyL2xpYi90b3IvY29udHJvbF9hdXRoX2Nvb2tpZQogICAgWyAtciAiJGNrIiBdIHx8IHsgbG9nICJzZW0gY29va2llIGRvIHRvciI7IHJldHVybiAzOyB9CiAgICBweXRob24zIC0gIiRjayIgPDwnUFknIDI+L2Rldi9udWxsIHx8IHJldHVybiAzCmltcG9ydCBzb2NrZXQsIHN5cywgYmluYXNjaWkKYyA9IG9wZW4oc3lzLmFyZ3ZbMV0sICdyYicpLnJlYWQoKQpzID0gc29ja2V0LmNyZWF0ZV9jb25uZWN0aW9uKCgiMTI3LjAuMC4xIiwgOTA1MSksIHRpbWVvdXQ9OCkKcy5zZW5kYWxsKGInQVVUSEVOVElDQVRFICcgKyBiaW5hc2NpaS5oZXhsaWZ5KGMpICsgYidcclxuJykKaWYgbm90IHMucmVjdigyNTYpLnN0YXJ0c3dpdGgoYicyNTAnKTogc3lzLmV4aXQoMykKcy5zZW5kYWxsKGInU0lHTkFMIE5FV05ZTVxyXG4nKQpzeXMuZXhpdCgwIGlmIHMucmVjdigyNTYpLnN0YXJ0c3dpdGgoYicyNTAnKSBlbHNlIDMpClBZCn0KCndhcnBfc3ViaXIoKSB7CiAgICB0ZW0gd2djZiAmJiB0ZW0gd2lyZXByb3h5IHx8IHsgbG9nICJ3YXJwIGluY29tcGxldG8iOyByZXR1cm4gMTsgfQogICAgbG9jYWwgZD0iJFNUQVRFL3dhcnAiCiAgICBta2RpciAtcCAiJGQiCiAgICAoIGNkICIkZCIgfHwgZXhpdCAxCiAgICAgIFsgLWYgd2djZi1hY2NvdW50LnRvbWwgXSB8fCB0aW1lb3V0IDIwIHdnY2YgcmVnaXN0ZXIgLS1hY2NlcHQtdG9zID4vZGV2L251bGwgMj4mMQogICAgICBbIC1mIHdnY2YtYWNjb3VudC50b21sIF0gfHwgZXhpdCAxCiAgICAgIHdnY2YgZ2VuZXJhdGUgPi9kZXYvbnVsbCAyPiYxCiAgICAgIFsgLWYgd2djZi1wcm9maWxlLmNvbmYgXSB8fCBleGl0IDEKICAgICAgYXdrIC12IHA9IiRTT0NLUyIgJwogICAgICAgICAgQkVHSU4geyBwcmludCAiW0ludGVyZmFjZV0iIH0KICAgICAgICAgIC9eKFByaXZhdGVLZXl8QWRkcmVzc3xETlN8TVRVfFB1YmxpY0tleXxFbmRwb2ludCkvIHsgcHJpbnQ7IG5leHQgfQogICAgICAgICAgRU5EIHsgcHJpbnQgIiI7IHByaW50ICJbU29ja3M1XSI7IHByaW50ICJCaW5kQWRkcmVzcyA9IDEyNy4wLjAuMToiIHAgfQogICAgICAnIHdnY2YtcHJvZmlsZS5jb25mID4gd2lyZXByb3h5LmNvbmYgKSB8fCB7IGxvZyAid2FycDogcGVyZmlsIGZhbGhvdSI7IHJldHVybiAxOyB9CiAgICBwa2lsbCAtZiAid2lyZXByb3h5IC1jIiAyPi9kZXYvbnVsbAogICAgd2lyZXByb3h5IC1jICIkZC93aXJlcHJveHkuY29uZiIgPi9kZXYvbnVsbCAyPiYxICYgZWNobyAkISA+PiAiJFBJREYiCiAgICBmb3IgXyBpbiAkKHNlcSAxIDEyKTsgZG8gcG9ydGEgIiRTT0NLUyIgJiYgYnJlYWs7IHNsZWVwIDE7IGRvbmUKICAgIHBvcnRhICIkU09DS1MiIHx8IHsgbG9nICJ3aXJlcHJveHkgbmFvIGFicml1IjsgcmV0dXJuIDE7IH0KICAgIHBraWxsIC1mICJzb2NhdCBUQ1AtTElTVEVOOiRIVFRQIiAyPi9kZXYvbnVsbAogICAgc29jYXQgVENQLUxJU1RFTjokSFRUUCxmb3JrLHJldXNlYWRkciBUQ1A6MTI3LjAuMC4xOiRTT0NLUyA+L2Rldi9udWxsIDI+JjEgJiBlY2hvICQhID4+ICIkUElERiIKICAgIHNsZWVwIDEKICAgIGxvZyAid2FycCBwcm9udG8iCn0KCndhcnBfZ2lyYXIoKSB7CiAgICBybSAtZiAiJFNUQVRFL3dhcnAvd2djZi1hY2NvdW50LnRvbWwiICIkU1RBVEUvd2FycC93Z2NmLXByb2ZpbGUuY29uZiIKICAgIHBraWxsIC1mICJ3aXJlcHJveHkgLWMiIDI+L2Rldi9udWxsCiAgICBzbGVlcCAyCiAgICB3YXJwX3N1YmlyCn0KCnN1YmlyKCkgewogICAgbWF0YXIKICAgIGNhc2UgIiRFR1JFU1MiIGluCiAgICAgICAgdG9yKSAgdG9yX3N1YmlyIDs7CiAgICAgICAgd2FycCkgd2FycF9zdWJpciB8fCB7IGxvZyAid2FycCBmYWxob3UsIGNhaW5kbyBwYXJhIHRvciI7IEVHUkVTUz10b3I7IHNhbHZhcjsgdG9yX3N1YmlyOyB9IDs7CiAgICAgICAgKikgOiA7OwogICAgZXNhYwogICAgZXhwb3J0YXIKfQoKZ2lyYXIoKSB7CiAgICBjYXNlICIkRUdSRVNTIiBpbgogICAgICAgIHdhcnApIHdhcnBfZ2lyYXIgfHwgeyBsb2cgIndhcnAgZmFsaG91IG5vIGdpcm8sIGNhaW5kbyBwYXJhIHRvciI7IEVHUkVTUz10b3I7IHNhbHZhcjsgdG9yX3N1YmlyOyB9IDs7CiAgICAgICAgdG9yKSAgdG9yX2dpcmFyIDs7CiAgICAgICAgKikgICAgbG9nICJzZW0gcm90YWNhbyBlbSAkRUdSRVNTIiA7OwogICAgZXNhYwogICAgZXhwb3J0YXIKfQoKZXhwb3J0YXIoKSB7CiAgICBjYXNlICIkRUdSRVNTIiBpbgogICAgICAgIHdhcnB8dG9yKQogICAgICAgICAgICBjYXQgPiAiJEVOVkYiIDw8RU9GCmV4cG9ydCBBTExfUFJPWFk9InNvY2tzNTovLzEyNy4wLjAuMTokU09DS1MiCmV4cG9ydCBhbGxfcHJveHk9InNvY2tzNTovLzEyNy4wLjAuMTokU09DS1MiCmV4cG9ydCBIVFRQX1BST1hZPSJodHRwOi8vMTI3LjAuMC4xOiRIVFRQIgpleHBvcnQgSFRUUFNfUFJPWFk9Imh0dHA6Ly8xMjcuMC4wLjE6JEhUVFAiCmV4cG9ydCBOT19QUk9YWT0iMTI3LjAuMC4xLGxvY2FsaG9zdCIKZXhwb3J0IFRVUktJQV9FR1JFU1M9IiRFR1JFU1MiCkVPRgogICAgICAgICAgICA7OwogICAgICAgIHByb3h5KQogICAgICAgICAgICBjYXQgPiAiJEVOVkYiIDw8RU9GCmV4cG9ydCBBTExfUFJPWFk9IiRQUk9YWV9VUkwiCmV4cG9ydCBhbGxfcHJveHk9IiRQUk9YWV9VUkwiCmV4cG9ydCBIVFRQX1BST1hZPSIkUFJPWFlfVVJMIgpleHBvcnQgSFRUUFNfUFJPWFk9IiRQUk9YWV9VUkwiCmV4cG9ydCBUVVJLSUFfRUdSRVNTPSJwcm94eSIKRU9GCiAgICAgICAgICAgIDs7CiAgICAgICAgKikgcHJpbnRmICdleHBvcnQgVFVSS0lBX0VHUkVTUz0ib2ZmIlxuJyA+ICIkRU5WRiIgOzsKICAgIGVzYWMKfQoKYWJyaXIoKSB7CiAgICBsb2NhbCBkaXI9IiR7MTotJFBXRH0iCiAgICBpZiB0bXV4IGhhcy1zZXNzaW9uIC10ICIkU0VTU0FPIiAyPi9kZXYvbnVsbDsgdGhlbgogICAgICAgIGluaWNpYXJfdmlnaWEKICAgICAgICBleGVjIHRtdXggYXR0YWNoIC10ICIkU0VTU0FPIgogICAgZmkKICAgIHN1YmlyCiAgICB0bXV4IG5ldy1zZXNzaW9uIC1kIC1zICIkU0VTU0FPIiAtYyAiJGRpciIgXAogICAgICAgICJiYXNoIC1sYyAnLiAkRU5WRiAyPi9kZXYvbnVsbDsgb3BlbmNvZGU7IGV4ZWMgYmFzaCAtbCciCiAgICB0bXV4IHNldC1vcHRpb24gLXQgIiRTRVNTQU8iIHN0YXR1cy1sZWZ0ICIgdHVya2lhwrckRUdSRVNTICIgMj4vZGV2L251bGwKICAgIGluaWNpYXJfdmlnaWEKICAgIGV4ZWMgdG11eCBhdHRhY2ggLXQgIiRTRVNTQU8iCn0KCmluaWNpYXJfdmlnaWEoKSB7CiAgICBsb2NhbCBwaWRmPSIkU1RBVEUvdmlnaWEucGlkIgogICAgaWYgWyAtZiAiJHBpZGYiIF0gJiYga2lsbCAtMCAiJChjYXQgIiRwaWRmIikiIDI+L2Rldi9udWxsOyB0aGVuIHJldHVybiAwOyBmaQogICAgbm9odXAgYmFzaCAiJDAiIF9fdmlnaWEgPj4gIiRMT0ciIDI+JjEgJgogICAgZWNobyAkISA+ICIkcGlkZiIKfQoKbGltaXRlKCkgewogICAgbG9jYWwgdHJlY2hvPSIkMSIKICAgIGxvZyAibGltaXRlOiAkKHByaW50ZiAnJXMnICIkdHJlY2hvIiB8IGdyZXAgLW9pRSAiJFBBVF9HSVJBIiB8IGhlYWQgLTEpIgogICAgdG11eCBkaXNwbGF5LW1lc3NhZ2UgLXQgIiRTRVNTQU8iICJ0dXJraWEgwrcgbGltaXRlIG5vIHBsYW5vIGdyYXR1aXRvIMK3IGdpcmFuZG8gSVAiIDI+L2Rldi9udWxsCiAgICB0bXV4IHNlbmQta2V5cyAtdCAiJFNFU1NBTyI6MC4wIEMtYyAyPi9kZXYvbnVsbAogICAgc2xlZXAgMgogICAgcGtpbGwgLWYgJ29wZW5jb2RlJyAyPi9kZXYvbnVsbAogICAgc2xlZXAgMgogICAgZ2lyYXIKICAgIGxvZyAiZ2lyb3UgwrcgZXNwZXJhbmRvICR7RVNQRVJBfXMiCiAgICB0bXV4IGRpc3BsYXktbWVzc2FnZSAtdCAiJFNFU1NBTyIgInR1cmtpYSDCtyBJUCBub3ZvIMK3IHZvbHRhbmRvIGVtICR7RVNQRVJBfXMiIDI+L2Rldi9udWxsCiAgICBzbGVlcCAiJEVTUEVSQSIKICAgIHRtdXggc2VuZC1rZXlzIC10ICIkU0VTU0FPIjowLjAgJ29wZW5jb2RlIC1jJyBFbnRlciAyPi9kZXYvbnVsbAogICAgc2xlZXAgOAogICAgdG11eCBzZW5kLWtleXMgLXQgIiRTRVNTQU8iOjAuMCAnY29udGludWUnIEVudGVyIDI+L2Rldi9udWxsCiAgICBsb2cgImNvbnRpbnVlIGVudmlhZG8iCiAgICBzbGVlcCAyMAogICAgdG11eCBzZW5kLWtleXMgLXQgIiRTRVNTQU8iOjAuMCBDLWwgMj4vZGV2L251bGwKfQoKdmlnaWEoKSB7CiAgICBsb2cgInZpZ2lhOiBlZ3Jlc3M9JEVHUkVTUyBlc3BlcmE9JHtFU1BFUkF9cyIKICAgIGxvY2FsIHVsdGltbz0iIiB0eHQgaAogICAgd2hpbGUgdG11eCBoYXMtc2Vzc2lvbiAtdCAiJFNFU1NBTyIgMj4vZGV2L251bGw7IGRvCiAgICAgICAgc2xlZXAgMwogICAgICAgIHR4dD0kKHRtdXggY2FwdHVyZS1wYW5lIC1wIC10ICIkU0VTU0FPIjowLjAgMj4vZGV2L251bGwgfCB0YWlsIC1uIDMwKQogICAgICAgIFsgLXogIiR7dHh0Oi19IiBdICYmIGNvbnRpbnVlCiAgICAgICAgaD0kKHByaW50ZiAnJXMnICIkdHh0IiB8IG1kNXN1bSB8IGN1dCAtYzEtMTIpCiAgICAgICAgWyAiJGgiID0gIiR1bHRpbW8iIF0gJiYgY29udGludWUKICAgICAgICB1bHRpbW89IiRoIgogICAgICAgIHByaW50ZiAnJXMnICIkdHh0IiB8IGdyZXAgLXFpRSAiJFBBVF9OQU8iICYmIGNvbnRpbnVlCiAgICAgICAgaWYgcHJpbnRmICclcycgIiR0eHQiIHwgZ3JlcCAtcWlFICIkUEFUX0dJUkEiOyB0aGVuCiAgICAgICAgICAgIGxpbWl0ZSAiJHR4dCIKICAgICAgICAgICAgdWx0aW1vPSIiCiAgICAgICAgZmkKICAgIGRvbmUKICAgIGxvZyAidmlnaWE6IHNlc3NhbyBmZWNoYWRhIgp9Cgplc3RhZG8oKSB7CiAgICBsb2NhbCB0PXBhcmFkbyB3PXBhcmFkbyBwPXBhcmFkbyBvPXBhcmFkbyBzPXBhcmFkbyBpcAogICAgdml2byAnXnRvciAtZiAvZXRjL3Rvci90b3JyYycgJiYgdD1hdGl2bwogICAgdml2byAnd2lyZXByb3h5IC1jJyAmJiB3PWF0aXZvCiAgICB2aXZvIHByaXZveHkgJiYgcD1hdGl2bwogICAgdG11eCBoYXMtc2Vzc2lvbiAtdCAiJFNFU1NBTyIgMj4vZGV2L251bGwgJiYgbz1hYmVydG8KICAgIFsgLWYgIiRTVEFURS92aWdpYS5waWQiIF0gJiYga2lsbCAtMCAiJChjYXQgIiRTVEFURS92aWdpYS5waWQiKSIgMj4vZGV2L251bGwgJiYgcz1hdGl2bwogICAgaXA9JChjdXJsIC1mc1MgLW0gOCAtLXNvY2tzNS1ob3N0bmFtZSAiMTI3LjAuMC4xOiRTT0NLUyIgaHR0cHM6Ly9hcGkuaXBpZnkub3JnIDI+L2Rldi9udWxsKSBcCiAgICAgICAgfHwgaXA9JChjdXJsIC1mc1MgLW0gOCBodHRwczovL2FwaS5pcGlmeS5vcmcgMj4vZGV2L251bGwpIHx8IGlwPSc/JwogICAgcHJpbnRmICcgIGVncmVzcyAlcyVzJXMgICB0b3IgJXMgICB3YXJwICVzICAgcHJpdm94eSAlcyAgIHNlc3NhbyAlcyAgIHZpZ2lhICVzXG4nIFwKICAgICAgICAiJENZJEIiICIkRUdSRVNTIiAiJEMwIiAiJHQiICIkdyIgIiRwIiAiJG8iICIkcyIKICAgIHByaW50ZiAnICBpcCAgICAgJXNcbicgIiRpcCIKfQoKdmVyaWZpY2FyKCkgewogICAgbG9jYWwgZmFsdGE9MAogICAgcHJpbnRmICdcbicKICAgIGZvciB0IGluIG9wZW5jb2RlIHRtdXggY3VybCBqcSBzb2NhdCB0b3IgcHJpdm94eSB3Z2NmIHdpcmVwcm94eSBweXRob24zOyBkbwogICAgICAgIGlmIHRlbSAiJHQiOyB0aGVuCiAgICAgICAgICAgIHByaW50ZiAnICAlc+KckyVzICUtMTBzICVzXG4nICIkR1IiICIkQzAiICIkdCIgIiQoIiR0IiAtLXZlcnNpb24gMj4mMSB8IGhlYWQgLTEgfCBjdXQgLWMxLTQ2KSIKICAgICAgICBlbHNlCiAgICAgICAgICAgIHByaW50ZiAnICAlc+KclyVzICUtMTBzIGF1c2VudGVcbicgIiRSRCIgIiRDMCIgIiR0IgogICAgICAgICAgICBmYWx0YT0kKChmYWx0YSsxKSkKICAgICAgICBmaQogICAgZG9uZQogICAgcHJpbnRmICdcbicKICAgIGlmIFsgIiRmYWx0YSIgLWVxIDAgXTsgdGhlbiBwcmludGYgJyAgJXN0dWRvIG5vIGx1Z2FyJXNcblxuJyAiJEdSIiAiJEMwIjsgZWxzZSBwcmludGYgJyAgJXMlcyBhdXNlbnRlKHMpJXNcblxuJyAiJFlFIiAiJGZhbHRhIiAiJEMwIjsgZmkKfQoKY2FzZSAiJHsxOi1hYnJpcn0iIGluCiAgICBhYnJpcnwiIikKICAgICAgICBpZiBbICIkezI6LX0iICE9ICIiIF07IHRoZW4gYWJyaXIgIiQyIjsgZWxzZSBhYnJpciAiJFBXRCI7IGZpIDs7CiAgICBfX3ZpZ2lhKSB2aWdpYSA7OwogICAgbmV0KQogICAgICAgIGNhc2UgIiR7MjotfSIgaW4KICAgICAgICAgICAgd2FycHx0b3J8b2ZmfHByb3h5KQogICAgICAgICAgICAgICAgRUdSRVNTPSIkMiIKICAgICAgICAgICAgICAgIGlmIFsgIiQyIiA9IHByb3h5IF0gJiYgWyAtbiAiJHszOi19IiBdOyB0aGVuIFBST1hZX1VSTD0iJDMiOyBmaQogICAgICAgICAgICAgICAgc2FsdmFyOyBzdWJpcgogICAgICAgICAgICAgICAgcHJpbnRmICdlZ3Jlc3M6ICVzXG4nICIkRUdSRVNTIjsgZXN0YWRvIDs7CiAgICAgICAgICAgICopIHByaW50ZiAndXNvOiB0dXJraWEgbmV0IHdhcnB8dG9yfHByb3h5IDx1cmw+fG9mZlxuJyA7OwogICAgICAgIGVzYWMgOzsKICAgIHJvdGF0ZSkgZ2lyYXI7IHByaW50ZiAnZ2lyb3UgwrcgZWdyZXNzICVzXG4nICIkRUdSRVNTIiA7OwogICAgc3RhdHVzKSBlc3RhZG8gOzsKICAgIHZlcmlmeXx2ZXJpZmljYXIpIHZlcmlmaWNhciA7OwogICAgbG9nKSB0YWlsIC1uIDQwICIkTE9HIiAyPi9kZXYvbnVsbCB8fCBlY2hvICJzZW0gbG9nIiA7OwogICAgc3RvcCkKICAgICAgICBbIC1mICIkU1RBVEUvdmlnaWEucGlkIiBdICYmIGtpbGwgIiQoY2F0ICIkU1RBVEUvdmlnaWEucGlkIikiIDI+L2Rldi9udWxsCiAgICAgICAgdG11eCBraWxsLXNlc3Npb24gLXQgIiRTRVNTQU8iIDI+L2Rldi9udWxsCiAgICAgICAgbWF0YXI7IHBraWxsIC1mICd3aXJlcHJveHkgLWMnIDI+L2Rldi9udWxsCiAgICAgICAgZWNobyBwYXJhZG8gOzsKICAgIGVzcGVyYSkKICAgICAgICBjYXNlICIkezI6LX0iIGluCiAgICAgICAgICAgICcnfCpbITAtOV0qKSBwcmludGYgJ3VzbzogdHVya2lhIGVzcGVyYSA8c2VndW5kb3M+XG4nIDs7CiAgICAgICAgICAgICopIEVTUEVSQT0iJDIiOyBzYWx2YXI7IHByaW50ZiAnZXNwZXJhOiAlc3NcbicgIiRFU1BFUkEiIDs7CiAgICAgICAgZXNhYyA7OwogICAgYWp1ZGF8aGVscHwtaHwtLWhlbHApCiAgICAgICAgY2F0IDw8J1RYVCcKdHVya2lhIOKAlCBvcGVuY29kZSBpbmZpbml0bwoKICB0dXJraWEgICAgICAgICAgICAgICAgIGFicmUgbyBvcGVuY29kZSAod2FycCBubyBmdW5kbywgcmV0b21hZGEgYXV0b23DoXRpY2EpCiAgdHVya2lhIG5ldCB3YXJwfHRvcnxvZmZ8cHJveHkgPHVybD4KICB0dXJraWEgcm90YXRlICAgICAgICAgIGdpcmEgbyBJUCBhZ29yYQogIHR1cmtpYSBlc3BlcmEgMTIgICAgICAgc2VndW5kb3MgZGUgZXNwZXJhIGFudGVzIGRlIG1hbmRhciBjb250aW51ZQogIHR1cmtpYSBzdGF0dXMgICAgICAgICAgZXN0YWRvIGRhcyByb3RhcyBlIGRhIHNlc3PDo28KICB0dXJraWEgdmVyaWZ5ICAgICAgICAgIGNvbmZlcmUgYXMgZmVycmFtZW50YXMKICB0dXJraWEgbG9nICAgICAgICAgICAgIMO6bHRpbWFzIGxpbmhhcyBkbyBsb2cKICB0dXJraWEgc3RvcCAgICAgICAgICAgIGZlY2hhIHNlc3PDo28sIHRvciwgd2FycAoKcXVhbmRvIG8gcGxhbm8gZ3JhdHVpdG8gYmF0ZSBvIGxpbWl0ZSwgbyB0dXJraWE6CiAgMS4gaW50ZXJyb21wZSBvIG9wZW5jb2RlCiAgMi4gZ2lyYSBvIElQICh3YXJwIHJlLXJlZ2lzdHJhLCB0b3IgZmF6IG5ld255bSkKICAzLiBlc3BlcmEgMTJzCiAgNC4gcmVhYnJlIGEgY29udmVyc2EgY29tIG9wZW5jb2RlIC1jCiAgNS4gbWFuZGEgImNvbnRpbnVlIgpUWFQKICAgICAgICA7OwogICAgKikgcHJpbnRmICdjb21hbmRvIGRlc2NvbmhlY2lkbzogJXMgKHR1cmtpYSBhanVkYSlcbicgIiQxIiA7Owplc2FjCg=="
 
 step_turkia() {
     cat > /usr/local/bin/turkia <<'TURKIA_EOF'
 #!/usr/bin/env bash
-# turkia · interface do agente: opencode + saída tor/warp/proxy, com giro e retomada
+# turkia 2.0 · abre o opencode direto, warp no fundo, retomada automática no limite
 set -uo pipefail
 
-VER="1.0.0"
+VER="2.0.0"
 STATE="${TURKIA_STATE:-$HOME/.config/turkia}"
 CONF="$STATE/config.env"
 LOG="$STATE/turkia.log"
 PIDF="$STATE/pids"
-RUNLOG="$STATE/run.log"
+ENVF="$STATE/env"
+SESSAO="turkia"
+SOCKS=40000
+HTTP=40001
+ESPERA="${TURKIA_ESPERA:-12}"
+EGRESS="warp"
+PROXY_URL=""
 mkdir -p "$STATE"
-
-EGRESS="tor"; PROXY_URL=""; SOCKS_PORT=40000; HTTP_PORT=40001; WEB_PORT=4096
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
 
 C0=$'\033[0m'; B=$'\033[1m'; D=$'\033[2;37m'
-CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'; WH=$'\033[97m'
+CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'
+
+# limite do plano gratuito: gira o IP e manda continue
+PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|quota.?exceeded|free usage|used today|free messages|subscribe to opencode|ip (is )?blocked|blocked ip|403.*region|region.*403|rate limit|rate_limit|too many requests|status(Code)?[=: ]*429|HTTP 429|ssl handshake failed|net_error -[0-9]+'
+PAT_NAO='compaction|context length exceeded|maximum context|model not found|invalid model|content policy|content_policy'
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
-salvar() { printf 'EGRESS=%s\nPROXY_URL=%s\n' "$EGRESS" "$PROXY_URL" > "$CONF"; }
+salvar() { printf 'EGRESS=%s\nPROXY_URL=%s\nESPERA=%s\n' "$EGRESS" "$PROXY_URL" "$ESPERA" > "$CONF"; }
 tem() { command -v "$1" >/dev/null 2>&1; }
 porta() { (exec 3<>/dev/tcp/127.0.0.1/"$1") 2>/dev/null && { exec 3<&- 3>&-; return 0; }; return 1; }
 vivo() { pgrep -f "$1" >/dev/null 2>&1; }
-
-ip_atual() {
-    local ip=""
-    if [ "$EGRESS" = tor ] || [ "$EGRESS" = warp ]; then
-        ip=$(curl -fsS -m 10 --socks5-hostname "127.0.0.1:$SOCKS_PORT" https://api.ipify.org 2>/dev/null)
-    fi
-    [ -n "$ip" ] || ip=$(curl -fsS -m 8 https://api.ipify.org 2>/dev/null)
-    printf '%s' "${ip:-?}"
-}
 
 matar() {
     [ -f "$PIDF" ] || return 0
@@ -355,21 +352,21 @@ matar() {
 }
 
 tor_subir() {
-    if ! tem tor; then printf '%s tor nao instalado (turkia update)\n' "$RD" >&2; return 1; fi
+    tem tor || { log "tor ausente"; return 1; }
     vivo '^tor -f /etc/tor/torrc' || { tor -f /etc/tor/torrc >/dev/null 2>&1 & echo $! >> "$PIDF"; }
-    for _ in $(seq 1 45); do porta 9050 && break; sleep 1; done
-    porta 9050 || { printf '%s tor nao abriu a 9050\n' "$RD" >&2; return 1; }
+    for _ in $(seq 1 25); do porta 9050 && break; sleep 1; done
+    porta 9050 || { log "tor nao abriu 9050"; return 1; }
     tem privoxy && { vivo privoxy || { privoxy /etc/privoxy/config >/dev/null 2>&1 & echo $! >> "$PIDF"; }; }
-    pkill -f "socat TCP-LISTEN:$SOCKS_PORT" 2>/dev/null
-    socat TCP-LISTEN:$SOCKS_PORT,fork,reuseaddr TCP:127.0.0.1:9050 >/dev/null 2>&1 & echo $! >> "$PIDF"
-    socat TCP-LISTEN:$HTTP_PORT,fork,reuseaddr TCP:127.0.0.1:8118 >/dev/null 2>&1 & echo $! >> "$PIDF"
+    pkill -f "socat TCP-LISTEN:$SOCKS" 2>/dev/null
+    socat TCP-LISTEN:$SOCKS,fork,reuseaddr TCP:127.0.0.1:9050 >/dev/null 2>&1 & echo $! >> "$PIDF"
+    socat TCP-LISTEN:$HTTP,fork,reuseaddr TCP:127.0.0.1:8118 >/dev/null 2>&1 & echo $! >> "$PIDF"
     sleep 1
-    log "tor no ar · 9050 -> $SOCKS_PORT"
+    log "tor pronto"
 }
 
 tor_girar() {
     local ck=/var/lib/tor/control_auth_cookie
-    [ -r "$ck" ] || return 3
+    [ -r "$ck" ] || { log "sem cookie do tor"; return 3; }
     python3 - "$ck" <<'PY' 2>/dev/null || return 3
 import socket, sys, binascii
 c = open(sys.argv[1], 'rb').read()
@@ -382,217 +379,215 @@ PY
 }
 
 warp_subir() {
-    tem wgcf && tem wireproxy || { printf '%s warp incompleto (turkia update)\n' "$RD" >&2; return 1; }
-    local d="$STATE/warp"; mkdir -p "$d"
-    cd "$d" || return 1
-    [ -f wgcf-account.toml ] || wgcf register --accept-tos >/dev/null 2>&1
-    wgcf generate >/dev/null 2>&1
-    [ -f wgcf-profile.conf ] || { printf '%s perfil do warp nao gerou\n' "$RD" >&2; return 1; }
-    awk -v p="$SOCKS_PORT" '
-        BEGIN { print "[Interface]" }
-        /^(PrivateKey|Address|DNS|MTU|PublicKey|Endpoint)/ { print; next }
-        END { print ""; print "[Socks5]"; print "BindAddress = 127.0.0.1:" p }
-    ' wgcf-profile.conf > wireproxy.conf
+    tem wgcf && tem wireproxy || { log "warp incompleto"; return 1; }
+    local d="$STATE/warp"
+    mkdir -p "$d"
+    ( cd "$d" || exit 1
+      [ -f wgcf-account.toml ] || timeout 20 wgcf register --accept-tos >/dev/null 2>&1
+      [ -f wgcf-account.toml ] || exit 1
+      wgcf generate >/dev/null 2>&1
+      [ -f wgcf-profile.conf ] || exit 1
+      awk -v p="$SOCKS" '
+          BEGIN { print "[Interface]" }
+          /^(PrivateKey|Address|DNS|MTU|PublicKey|Endpoint)/ { print; next }
+          END { print ""; print "[Socks5]"; print "BindAddress = 127.0.0.1:" p }
+      ' wgcf-profile.conf > wireproxy.conf ) || { log "warp: perfil falhou"; return 1; }
     pkill -f "wireproxy -c" 2>/dev/null
-    wireproxy -c wireproxy.conf >/dev/null 2>&1 & echo $! >> "$PIDF"
-    for _ in $(seq 1 25); do porta "$SOCKS_PORT" && break; sleep 1; done
-    porta "$SOCKS_PORT" || { printf '%s wireproxy nao abriu\n' "$RD" >&2; return 1; }
-    pkill -f "socat TCP-LISTEN:$HTTP_PORT" 2>/dev/null
-    socat TCP-LISTEN:$HTTP_PORT,fork,reuseaddr TCP:127.0.0.1:$SOCKS_PORT >/dev/null 2>&1 & echo $! >> "$PIDF"
+    wireproxy -c "$d/wireproxy.conf" >/dev/null 2>&1 & echo $! >> "$PIDF"
+    for _ in $(seq 1 12); do porta "$SOCKS" && break; sleep 1; done
+    porta "$SOCKS" || { log "wireproxy nao abriu"; return 1; }
+    pkill -f "socat TCP-LISTEN:$HTTP" 2>/dev/null
+    socat TCP-LISTEN:$HTTP,fork,reuseaddr TCP:127.0.0.1:$SOCKS >/dev/null 2>&1 & echo $! >> "$PIDF"
     sleep 1
-    log "warp no ar · $SOCKS_PORT"
+    log "warp pronto"
 }
 
 warp_girar() {
     rm -f "$STATE/warp/wgcf-account.toml" "$STATE/warp/wgcf-profile.conf"
     pkill -f "wireproxy -c" 2>/dev/null
-    sleep 1
+    sleep 2
     warp_subir
 }
 
 subir() {
     matar
     case "$EGRESS" in
-        tor) tor_subir ;;
-        warp) warp_subir ;;
-        proxy|none) : ;;
+        tor)  tor_subir ;;
+        warp) warp_subir || { log "warp falhou, caindo para tor"; EGRESS=tor; salvar; tor_subir; } ;;
+        *) : ;;
     esac
+    exportar
 }
 
 girar() {
     case "$EGRESS" in
-        tor) tor_girar && log "tor: newnym" || { printf '  %sgiro falhou%s\n' "$RD" "$C0"; return 1; } ;;
-        warp) warp_girar && log "warp: conta nova" ;;
-        *) printf '  %ssem rotação para %s%s\n' "$D" "$EGRESS" "$C0"; return 1 ;;
+        warp) warp_girar || { log "warp falhou no giro, caindo para tor"; EGRESS=tor; salvar; tor_subir; } ;;
+        tor)  tor_girar ;;
+        *)    log "sem rotacao em $EGRESS" ;;
     esac
-    sleep 2
-    printf '  ip: %s\n' "$(ip_atual)"
+    exportar
 }
 
 exportar() {
     case "$EGRESS" in
-        tor|warp)
-            export ALL_PROXY="socks5://127.0.0.1:$SOCKS_PORT" all_proxy="socks5://127.0.0.1:$SOCKS_PORT"
-            export HTTP_PROXY="http://127.0.0.1:$HTTP_PORT" HTTPS_PROXY="http://127.0.0.1:$HTTP_PORT"
-            export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY"
+        warp|tor)
+            cat > "$ENVF" <<EOF
+export ALL_PROXY="socks5://127.0.0.1:$SOCKS"
+export all_proxy="socks5://127.0.0.1:$SOCKS"
+export HTTP_PROXY="http://127.0.0.1:$HTTP"
+export HTTPS_PROXY="http://127.0.0.1:$HTTP"
+export NO_PROXY="127.0.0.1,localhost"
+export TURKIA_EGRESS="$EGRESS"
+EOF
             ;;
         proxy)
-            export ALL_PROXY="$PROXY_URL" all_proxy="$PROXY_URL"
-            export HTTP_PROXY="$PROXY_URL" HTTPS_PROXY="$PROXY_URL"
-            export http_proxy="$PROXY_URL" https_proxy="$PROXY_URL"
+            cat > "$ENVF" <<EOF
+export ALL_PROXY="$PROXY_URL"
+export all_proxy="$PROXY_URL"
+export HTTP_PROXY="$PROXY_URL"
+export HTTPS_PROXY="$PROXY_URL"
+export TURKIA_EGRESS="proxy"
+EOF
             ;;
-        *) : ;;
+        *) printf 'export TURKIA_EGRESS="off"\n' > "$ENVF" ;;
     esac
 }
 
-PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|ip (is )?blocked|blocked ip|403.*region|region.*403|quota.?exceeded|ssl handshake failed|net_error -[0-9]+'
-PAT_NAO='compaction|context length exceeded|maximum context|model not found|invalid model|content policy'
-
-# roda o opencode vigiando o log: limite -> gira -> segue
-vigiar() {
-    : > "$RUNLOG"
-    ( exportar; exec "$@" ) 2>&1 | tee -a "$RUNLOG" &
-    local tp=$! giros=0
-    echo "$tp" >> "$PIDF"
-    while kill -0 "$tp" 2>/dev/null; do
-        sleep 3
-        if grep -Eqi "$PAT_GIRA" "$RUNLOG" 2>/dev/null; then
-            if grep -Eqi "$PAT_NAO" "$RUNLOG" 2>/dev/null; then
-                : > "$RUNLOG"
-            else
-                giros=$((giros+1))
-                printf '\n  %s↻ limite · girando %s · giro %s%s\n\n' "$YE" "$EGRESS" "$giros" "$C0"
-                girar
-                sleep 2
-                : > "$RUNLOG"
-            fi
-        fi
-    done
-    wait "$tp" 2>/dev/null
+abrir() {
+    local dir="${1:-$PWD}"
+    if tmux has-session -t "$SESSAO" 2>/dev/null; then
+        iniciar_vigia
+        exec tmux attach -t "$SESSAO"
+    fi
+    subir
+    tmux new-session -d -s "$SESSAO" -c "$dir" \
+        "bash -lc '. $ENVF 2>/dev/null; opencode; exec bash -l'"
+    tmux set-option -t "$SESSAO" status-left " turkia·$EGRESS " 2>/dev/null
+    iniciar_vigia
+    exec tmux attach -t "$SESSAO"
 }
 
-estado_rota() {
-    local t=parado w=parado p=parado
+iniciar_vigia() {
+    local pidf="$STATE/vigia.pid"
+    if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then return 0; fi
+    nohup bash "$0" __vigia >> "$LOG" 2>&1 &
+    echo $! > "$pidf"
+}
+
+limite() {
+    local trecho="$1"
+    log "limite: $(printf '%s' "$trecho" | grep -oiE "$PAT_GIRA" | head -1)"
+    tmux display-message -t "$SESSAO" "turkia · limite no plano gratuito · girando IP" 2>/dev/null
+    tmux send-keys -t "$SESSAO":0.0 C-c 2>/dev/null
+    sleep 2
+    pkill -f 'opencode' 2>/dev/null
+    sleep 2
+    girar
+    log "girou · esperando ${ESPERA}s"
+    tmux display-message -t "$SESSAO" "turkia · IP novo · voltando em ${ESPERA}s" 2>/dev/null
+    sleep "$ESPERA"
+    tmux send-keys -t "$SESSAO":0.0 'opencode -c' Enter 2>/dev/null
+    sleep 8
+    tmux send-keys -t "$SESSAO":0.0 'continue' Enter 2>/dev/null
+    log "continue enviado"
+    sleep 20
+    tmux send-keys -t "$SESSAO":0.0 C-l 2>/dev/null
+}
+
+vigia() {
+    log "vigia: egress=$EGRESS espera=${ESPERA}s"
+    local ultimo="" txt h
+    while tmux has-session -t "$SESSAO" 2>/dev/null; do
+        sleep 3
+        txt=$(tmux capture-pane -p -t "$SESSAO":0.0 2>/dev/null | tail -n 30)
+        [ -z "${txt:-}" ] && continue
+        h=$(printf '%s' "$txt" | md5sum | cut -c1-12)
+        [ "$h" = "$ultimo" ] && continue
+        ultimo="$h"
+        printf '%s' "$txt" | grep -qiE "$PAT_NAO" && continue
+        if printf '%s' "$txt" | grep -qiE "$PAT_GIRA"; then
+            limite "$txt"
+            ultimo=""
+        fi
+    done
+    log "vigia: sessao fechada"
+}
+
+estado() {
+    local t=parado w=parado p=parado o=parado s=parado ip
     vivo '^tor -f /etc/tor/torrc' && t=ativo
     vivo 'wireproxy -c' && w=ativo
     vivo privoxy && p=ativo
-    printf '  %-8s %s%-6s%s  %-8s %s%-6s%s  %-8s %s%-6s%s\n' \
-        "tor" "$( [ $t = ativo ] && printf '%s' "$GR" || printf '%s' "$D")" "$t" "$C0" \
-        "warp" "$( [ $w = ativo ] && printf '%s' "$GR" || printf '%s' "$D")" "$w" "$C0" \
-        "privoxy" "$( [ $p = ativo ] && printf '%s' "$GR" || printf '%s' "$D")" "$p" "$C0"
-}
-
-cabecalho() {
-    printf '%s  turkia %s%s   opencode · tor · warp%s\n' "$CY$B" "$VER" "$D" "$C0"
-    printf '  %segress%s %s%s%s    %sip%s %s\n' "$D" "$C0" "$WH" "$EGRESS" "$C0" "$D" "$C0" "$(ip_atual)"
-    estado_rota
-    printf '\n'
-}
-
-menu() {
-    while true; do
-        clear 2>/dev/null || true
-        cabecalho
-        printf '  %s1%s abrir opencode\n' "$GR" "$C0"
-        printf '  %s2%s abrir opencode web (127.0.0.1:%s)\n' "$GR" "$C0" "$WEB_PORT"
-        printf '  %s3%s conversar (opencode run)\n' "$GR" "$C0"
-        printf '  %s4%s saída: tor\n' "$GR" "$C0"
-        printf '  %s5%s saída: warp\n' "$GR" "$C0"
-        printf '  %s6%s saída: proxy próprio\n' "$GR" "$C0"
-        printf '  %s7%s saída: direto\n' "$GR" "$C0"
-        printf '  %s8%s girar ip\n' "$GR" "$C0"
-        printf '  %s9%s verificar ambiente\n' "$GR" "$C0"
-        printf '  %s10%s atualizar\n' "$GR" "$C0"
-        printf '  %s11%s ver log\n' "$GR" "$C0"
-        printf '  %s0%s sair\n\n  ' "$GR" "$C0"
-        read -r op
-        case "$op" in
-            1) subir; exportar; vigiar opencode ;;
-            2) subir; exportar; opencode web --hostname 127.0.0.1 --port "$WEB_PORT" ;;
-            3) printf '  mensagem: '; read -r m; subir; vigiar opencode run "$m" ;;
-            4) EGRESS=tor; salvar; subir; printf '  %stor pronto%s\n' "$GR" "$C0"; sleep 1 ;;
-            5) EGRESS=warp; salvar; subir; printf '  %swarp pronto%s\n' "$GR" "$C0"; sleep 1 ;;
-            6) printf '  url (socks5:// ou http://): '; read -r u; PROXY_URL="$u"; EGRESS=proxy; salvar; printf '  %sproxy salvo%s\n' "$GR" "$C0"; sleep 1 ;;
-            7) EGRESS=none; salvar; matar; printf '  %sdireto%s\n' "$GR" "$C0"; sleep 1 ;;
-            8) girar; sleep 1 ;;
-            9) verificar ;;
-            10) atualizar ;;
-            11) less "$LOG" 2>/dev/null || cat "$LOG" 2>/dev/null || echo '  sem log' ;;
-            0) exit 0 ;;
-        esac
-        printf '\n  %senter para voltar%s' "$D" "$C0"; read -r _
-    done
+    tmux has-session -t "$SESSAO" 2>/dev/null && o=aberto
+    [ -f "$STATE/vigia.pid" ] && kill -0 "$(cat "$STATE/vigia.pid")" 2>/dev/null && s=ativo
+    ip=$(curl -fsS -m 8 --socks5-hostname "127.0.0.1:$SOCKS" https://api.ipify.org 2>/dev/null) \
+        || ip=$(curl -fsS -m 8 https://api.ipify.org 2>/dev/null) || ip='?'
+    printf '  egress %s%s%s   tor %s   warp %s   privoxy %s   sessao %s   vigia %s\n' \
+        "$CY$B" "$EGRESS" "$C0" "$t" "$w" "$p" "$o" "$s"
+    printf '  ip     %s\n' "$ip"
 }
 
 verificar() {
-    local falhas=0
-    printf '\n%s  verificacao%s\n\n' "$B" "$C0"
-    for t in curl git python3 node npm pnpm opencode tor privoxy socat wgcf wireproxy jq; do
+    local falta=0
+    printf '\n'
+    for t in opencode tmux curl jq socat tor privoxy wgcf wireproxy python3; do
         if tem "$t"; then
-            printf '  %s✓%s %-10s %s\n' "$GR" "$C0" "$t" "$("$t" --version 2>&1 | head -1 | cut -c1-52)"
+            printf '  %s✓%s %-10s %s\n' "$GR" "$C0" "$t" "$("$t" --version 2>&1 | head -1 | cut -c1-46)"
         else
-            printf '  %s✗%s %-10s %sausente%s\n' "$RD" "$C0" "$t" "$D" "$C0"; falhas=$((falhas+1))
+            printf '  %s✗%s %-10s ausente\n' "$RD" "$C0" "$t"
+            falta=$((falta+1))
         fi
     done
     printf '\n'
-    printf '  %-12s %s\n' "egress" "$EGRESS"
-    printf '  %-12s %s\n' "ip saída" "$(ip_atual)"
-    printf '  %-12s %s\n' "porta local" "$SOCKS_PORT"
-    printf '  %-12s %s\n' "presets" "$(ls "$HOME/.config/opencode/agent" 2>/dev/null | wc -l) arquivo(s)"
-    printf '\n'
-    if [ "$falhas" -eq 0 ]; then
-        printf '  %studo no lugar%s\n' "$GR" "$C0"
-    else
-        printf '  %s%s ausente(s) — rode: turkia update%s\n' "$YE" "$falhas" "$C0"
-    fi
-    log "verify: $falhas falha(s)"
+    if [ "$falta" -eq 0 ]; then printf '  %studo no lugar%s\n\n' "$GR" "$C0"; else printf '  %s%s ausente(s)%s\n\n' "$YE" "$falta" "$C0"; fi
 }
 
-atualizar() {
-    printf '  %satualizando%s\n' "$D" "$C0"
-    apt-get update -qq && apt-get install -y -qq --no-install-recommends tor privoxy socat jq curl >/dev/null 2>&1
-    tem pnpm && pnpm add -g pnpm@latest >/dev/null 2>&1
-    if tem opencode; then
-        printf '  opencode %s\n' "$(opencode --version 2>/dev/null | head -1)"
-    else
-        curl -fsSL https://opencode.ai/v2/install | bash >/dev/null 2>&1
-        printf '  opencode %s\n' "$(opencode --version 2>/dev/null | head -1)"
-    fi
-    printf '  %spronto%s\n' "$GR" "$C0"
-}
-
-case "${1:-menu}" in
-    menu|"") menu ;;
-    run) shift; subir; exportar; vigiar opencode run "$@" ;;
-    web) subir; exportar; exec opencode web --hostname 127.0.0.1 --port "$WEB_PORT" ;;
-    serve) subir; exportar; exec opencode serve --hostname 127.0.0.1 --port "$WEB_PORT" ;;
-    chat) shift; subir; exportar; vigiar opencode run "$@" ;;
-    egress)
+case "${1:-abrir}" in
+    abrir|"")
+        if [ "${2:-}" != "" ]; then abrir "$2"; else abrir "$PWD"; fi ;;
+    __vigia) vigia ;;
+    net)
         case "${2:-}" in
-            tor|warp|proxy|none) EGRESS="$2"; salvar; subir; printf 'egress: %s · ip: %s\n' "$EGRESS" "$(ip_atual)" ;;
-            *) printf 'uso: turkia egress tor|warp|proxy|none\n' ;;
+            warp|tor|off|proxy)
+                EGRESS="$2"
+                if [ "$2" = proxy ] && [ -n "${3:-}" ]; then PROXY_URL="$3"; fi
+                salvar; subir
+                printf 'egress: %s\n' "$EGRESS"; estado ;;
+            *) printf 'uso: turkia net warp|tor|proxy <url>|off\n' ;;
         esac ;;
-    rotate) girar ;;
-    status) cabecalho ;;
+    rotate) girar; printf 'girou · egress %s\n' "$EGRESS" ;;
+    status) estado ;;
     verify|verificar) verificar ;;
-    update|atualizar) atualizar ;;
     log) tail -n 40 "$LOG" 2>/dev/null || echo "sem log" ;;
-    stop) matar; pkill -x tor 2>/dev/null; pkill -x privoxy 2>/dev/null; pkill -f 'wireproxy -c' 2>/dev/null; echo parado ;;
+    stop)
+        [ -f "$STATE/vigia.pid" ] && kill "$(cat "$STATE/vigia.pid")" 2>/dev/null
+        tmux kill-session -t "$SESSAO" 2>/dev/null
+        matar; pkill -f 'wireproxy -c' 2>/dev/null
+        echo parado ;;
+    espera)
+        case "${2:-}" in
+            ''|*[!0-9]*) printf 'uso: turkia espera <segundos>\n' ;;
+            *) ESPERA="$2"; salvar; printf 'espera: %ss\n' "$ESPERA" ;;
+        esac ;;
     ajuda|help|-h|--help)
         cat <<'TXT'
-turkia — interface do agente no ubuntu (proot)
+turkia — opencode infinito
 
-  turkia                    menu
-  turkia run "mensagem"     opencode run, com vigia de limite
-  turkia web                opencode web em 127.0.0.1:4096
-  turkia serve              servidor headless
-  turkia egress tor|warp|proxy|none
-  turkia rotate             gira o ip
-  turkia status             estado das rotas
-  turkia verify             confere as ferramentas
-  turkia update             atualiza opencode e pacotes
-  turkia log                últimas linhas
-  turkia stop               derruba tor, privoxy, wireproxy
+  turkia                 abre o opencode (warp no fundo, retomada automática)
+  turkia net warp|tor|off|proxy <url>
+  turkia rotate          gira o IP agora
+  turkia espera 12       segundos de espera antes de mandar continue
+  turkia status          estado das rotas e da sessão
+  turkia verify          confere as ferramentas
+  turkia log             últimas linhas do log
+  turkia stop            fecha sessão, tor, warp
+
+quando o plano gratuito bate o limite, o turkia:
+  1. interrompe o opencode
+  2. gira o IP (warp re-registra, tor faz newnym)
+  3. espera 12s
+  4. reabre a conversa com opencode -c
+  5. manda "continue"
 TXT
         ;;
     *) printf 'comando desconhecido: %s (turkia ajuda)\n' "$1" ;;
@@ -615,7 +610,7 @@ TURKIA_EOF
 step_verificar() {
     export PATH="$HOME/.opencode/bin:/usr/local/bin:$PATH"
     local falta=0
-    for t in curl git python3 node npm pnpm opencode tor privoxy socat wgcf wireproxy jq; do
+    for t in opencode tmux curl jq socat tor privoxy wgcf wireproxy node python3; do
         if command -v "$t" >/dev/null 2>&1; then
             echo "✓ $t $(versao "$t")"
         else
@@ -638,12 +633,6 @@ matar_filhos() {
     for p in $(jobs -p 2>/dev/null); do kill "$p" 2>/dev/null; done
     pkill -P $$ 2>/dev/null
 }
-
-if grep -q 'ionice -c 3 "\$@"' "$0" 2>/dev/null; then
-    printf '\n%sesse arquivo é uma versão quebrada (ionice em funcao). baixe de novo.\n' "$RD"
-    printf 'procure BUILD=%s no cabecalho da versao boa.%s\n\n' "20261126-b" "$C0"
-    exit 9
-fi
 
 MODO="${1:-tudo}"
 case "$MODO" in
@@ -700,13 +689,13 @@ if [ "${APT_TOTAL:-0}" -gt 0 ]; then
 fi
 etapa "pacotes base" apt 24 step_base
 etapa "node 22" curl 12 step_node
-etapa "pnpm e gemini" none 7 step_pnpm
-etapa "opencode" count:^:6 14 step_opencode
+etapa "pnpm" none 8 step_pnpm
+etapa "opencode" count:^:6 16 step_opencode
 etapa "tor e privoxy" none 4 step_tor
 etapa "warp" warp 12 step_warp
 etapa "preset de agente" none 2 step_preset
 etapa "interface turkia" none 2 step_turkia
-etapa "verificacao" count:^✓:14 17 step_verificar
+etapa "verificacao" count:^✓:12 14 step_verificar
 
 TOTAL_S=$(( SECONDS - INICIO_TUDO ))
 printf '\n'
