@@ -56,20 +56,21 @@ turkia
 
 ## A interface
 
-`turkia` sem argumento **abre o opencode direto** — sem menu. O warp sobe no fundo antes, o IP é aplicado na sessão, e um vigia observa a tela.
+`turkia` sem argumento **abre o opencode direto** — sem menu e sem tmux. O warp sobe no fundo, o env é aplicado e o opencode roda no seu terminal, do jeito que ele foi feito para rodar.
 
 Quando o plano gratuito bate o limite, sozinho:
 
-1. interrompe o opencode
-2. gira o IP (warp re-registra a conta, tor faz `NEWNYM`)
-3. espera 12 s
-4. reabre a conversa com `opencode -c`
-5. manda `continue`
+1. lê o limite no log do opencode (`~/.local/share/opencode/log/opencode.log`)
+2. derruba a TUI (a conversa vive na sessão, não no processo)
+3. gira o IP (warp re-registra a conta, tor faz `NEWNYM`)
+4. espera 12 s
+5. reabre com `opencode -c -p continue` — o próprio opencode já manda o prompt
 
 Você vê a mensagem de limite, uma pausa curta, e a conversa voltando.
 
 ```bash
 turkia                     # abre o opencode (warp no fundo)
+turkia novo                # conversa nova
 turkia net warp            # padrão
 turkia net tor             # troca para tor
 turkia net off             # sem proxy

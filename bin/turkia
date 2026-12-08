@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# turkia 2.0 · abre o opencode direto, warp no fundo, retomada automática no limite
+# turkia 3.0 · abre o opencode direto (sem tmux), warp no fundo, retomada pelo log
 set -uo pipefail
 
-VER="2.0.0"
+VER="3.0.0"
 STATE="${TURKIA_STATE:-$HOME/.config/turkia}"
 CONF="$STATE/config.env"
 LOG="$STATE/turkia.log"
 PIDF="$STATE/pids"
 ENVF="$STATE/env"
-SESSAO="turkia"
+OCLOG="$HOME/.local/share/opencode/log/opencode.log"
 SOCKS=40000
 HTTP=40001
 ESPERA="${TURKIA_ESPERA:-12}"
@@ -21,10 +21,8 @@ mkdir -p "$STATE"
 C0=$'\033[0m'; B=$'\033[1m'; D=$'\033[2;37m'
 CY=$'\033[38;5;45m'; GR=$'\033[38;5;42m'; YE=$'\033[38;5;214m'; RD=$'\033[38;5;203m'
 
-# limite do plano gratuito: gira o IP e manda continue
-PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|quota.?exceeded|free usage|used today|free messages|subscribe to opencode|ip (is )?blocked|blocked ip|403.*region|region.*403|rate limit|rate_limit|too many requests|status(Code)?[=: ]*429|HTTP 429'
-PAT_REDE='ssl handshake failed|net_error -[0-9]+|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|proxy connect|connection refused'
-PAT_NAO='compaction|context length exceeded|maximum context|model not found|invalid model|content policy|content_policy'
+# limite do plano gratuito: gira o IP e retoma
+PAT_GIRA='usage limit|out of usage|insufficient credits|payment required|quota.?exceeded|free usage|used today|free messages|subscribe to opencode|ip (is )?blocked|blocked ip|403.*region|region.*403|rate limit|rate_limit|too many requests|429'
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
 salvar() { printf 'EGRESS=%s\nPROXY_URL=%s\nESPERA=%s\n' "$EGRESS" "$PROXY_URL" "$ESPERA" > "$CONF"; }
@@ -124,8 +122,6 @@ export all_proxy="socks5://127.0.0.1:$SOCKS"
 export HTTP_PROXY="http://127.0.0.1:$HTTP"
 export HTTPS_PROXY="http://127.0.0.1:$HTTP"
 export NO_PROXY="127.0.0.1,localhost"
-export TERM="screen-256color"
-export TURKIA_EGRESS="$EGRESS"
 EOF
             ;;
         proxy)
@@ -134,125 +130,82 @@ export ALL_PROXY="$PROXY_URL"
 export all_proxy="$PROXY_URL"
 export HTTP_PROXY="$PROXY_URL"
 export HTTPS_PROXY="$PROXY_URL"
-export TURKIA_EGRESS="proxy"
 EOF
             ;;
-        *) printf 'export TURKIA_EGRESS="off"\n' > "$ENVF" ;;
+        *) : > "$ENVF" ;;
     esac
+    # shellcheck disable=SC1090
+    . "$ENVF"
+}
+
+# vigia o log do opencode, nao a tela: se bater limite, marca retomada e derruba a TUI
+vigia_log() {
+    local ultimo n novas
+    ultimo=$(wc -l < "$OCLOG" 2>/dev/null || echo 0)
+    while sleep 2; do
+        [ -f "$STATE/parar" ] && return 0
+        n=$(wc -l < "$OCLOG" 2>/dev/null || echo 0)
+        [ "$n" -le "$ultimo" ] && continue
+        novas=$(tail -n $((n - ultimo)) "$OCLOG" 2>/dev/null)
+        ultimo=$n
+        if printf '%s' "$novas" | grep -qiE "$PAT_GIRA"; then
+            log "limite: $(printf '%s' "$novas" | grep -oiE "$PAT_GIRA" | head -1)"
+            touch "$STATE/retomar"
+            kill "$(cat "$STATE/oc.pid" 2>/dev/null)" 2>/dev/null
+            return 0
+        fi
+    done
 }
 
 abrir() {
-    local dir="${1:-$PWD}"
-    if tmux has-session -t "$SESSAO" 2>/dev/null; then
-        if [ "$(pane_cmd)" = "bash" ]; then
-            tmux send-keys -t "$SESSAO":0.0 'opencode -c' Enter 2>/dev/null
-            log "opencode nao estava no pane — reabri com -c"
-        fi
-        iniciar_vigia
-        exec tmux attach -t "$SESSAO"
-    fi
+    local modo="${1:-continuar}"
     subir
     if ! curl -fsS -m 12 --socks5-hostname "127.0.0.1:$SOCKS" https://api.ipify.org >/dev/null 2>&1; then
-        log "saida $EGRESS sem resposta — tentando tor"
-        if [ "$EGRESS" != tor ]; then EGRESS=tor; salvar; subir; fi
-    fi
-    tmux set-option -g default-terminal "screen-256color" 2>/dev/null
-    tmux set-option -g escape-time 0 2>/dev/null
-    tmux new-session -d -s "$SESSAO" -c "$dir" \
-        "bash -lc '. $ENVF 2>/dev/null; TERM=screen-256color opencode; exec bash -l'"
-    tmux set-option -t "$SESSAO" status off 2>/dev/null
-    tmux set-option -t "$SESSAO" history-limit 20000 2>/dev/null
-    iniciar_vigia
-    exec tmux attach -t "$SESSAO"
-}
-
-pane_cmd() { tmux display -p -t "$SESSAO":0.0 '#{pane_current_command}' 2>/dev/null; }
-pane_pid() { tmux display -p -t "$SESSAO":0.0 '#{pane_pid}' 2>/dev/null; }
-oc_pid() {
-    local pp
-    pp=$(pane_pid)
-    [ -z "${pp:-}" ] && return 1
-    pgrep -P "$pp" -f opencode 2>/dev/null | head -1
-}
-
-iniciar_vigia() {
-    local pidf="$STATE/vigia.pid"
-    if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then return 0; fi
-    nohup bash "$0" __vigia >> "$LOG" 2>&1 &
-    echo $! > "$pidf"
-}
-
-limite() {
-    local trecho="$1" op
-    op=$(oc_pid)
-    if [ -z "${op:-}" ]; then
-        log "limite na tela, mas opencode nao esta no pane — nao mexo"
-        return 0
-    fi
-    log "limite: $(printf '%s' "$trecho" | grep -oiE "$PAT_GIRA" | head -1) · pid $op"
-    tmux send-keys -t "$SESSAO":0.0 C-c 2>/dev/null
-    sleep 3
-    op=$(oc_pid)
-    [ -n "${op:-}" ] && kill "$op" 2>/dev/null
-    sleep 2
-    girar
-    log "girou · esperando ${ESPERA}s"
-    sleep "$ESPERA"
-    tmux send-keys -t "$SESSAO":0.0 'opencode -c' Enter 2>/dev/null
-    sleep 10
-    if [ -n "$(oc_pid)" ]; then
-        tmux send-keys -t "$SESSAO":0.0 'continue' Enter 2>/dev/null
-        log "continue enviado"
-    else
-        log "opencode nao subiu — sem continue"
-    fi
-    sleep 20
-}
-
-# rede quebrada nao e' limite: conserta a saida, nao mexe no opencode
-rede_ruim() {
-    log "erro de rede na tela — reerguendo $EGRESS"
-    subir
-}
-
-vigia() {
-    log "vigia: egress=$EGRESS espera=${ESPERA}s"
-    local ultimo="" txt h
-    while tmux has-session -t "$SESSAO" 2>/dev/null; do
-        sleep 3
-        txt=$(tmux capture-pane -p -t "$SESSAO":0.0 2>/dev/null | tail -n 30)
-        [ -z "${txt:-}" ] && continue
-        h=$(printf '%s' "$txt" | md5sum | cut -c1-12)
-        [ "$h" = "$ultimo" ] && continue
-        ultimo="$h"
-        printf '%s' "$txt" | grep -qiE "$PAT_NAO" && continue
-        if printf '%s' "$txt" | grep -qiE "$PAT_GIRA"; then
-            limite "$txt"
-        elif printf '%s' "$txt" | grep -qiE "$PAT_REDE"; then
-            rede_ruim
+        log "saida $EGRESS sem resposta"
+        if [ "$EGRESS" != tor ]; then
+            EGRESS=tor; salvar; subir
+            curl -fsS -m 12 --socks5-hostname "127.0.0.1:$SOCKS" https://api.ipify.org >/dev/null 2>&1 \
+                || { log "tor tambem sem resposta — abrindo direto"; EGRESS=off; salvar; exportar; }
         fi
+    fi
+    rm -f "$STATE/parar"
+    local args=()
+    [ "$modo" = novo ] || args=(-c)
+    while true; do
+        rm -f "$STATE/retomar"
+        opencode "${args[@]}" &
+        echo $! > "$STATE/oc.pid"
+        vigia_log &
+        local vg=$!
+        wait "$(cat "$STATE/oc.pid")"
+        kill "$vg" 2>/dev/null
+        if [ -f "$STATE/retomar" ]; then
+            girar
+            log "girou · esperando ${ESPERA}s"
+            sleep "$ESPERA"
+            args=(-c -p "continue")
+            continue
+        fi
+        break
     done
-    log "vigia: sessao fechada"
+    touch "$STATE/parar"
 }
 
 estado() {
-    local t=parado w=parado p=parado o=parado s=parado ip
+    local t=parado w=parado p=parado ip
     vivo '^tor -f /etc/tor/torrc' && t=ativo
     vivo 'wireproxy -c' && w=ativo
     vivo privoxy && p=ativo
-    tmux has-session -t "$SESSAO" 2>/dev/null && o=aberto
-    [ -f "$STATE/vigia.pid" ] && kill -0 "$(cat "$STATE/vigia.pid")" 2>/dev/null && s=ativo
     ip=$(curl -fsS -m 8 --socks5-hostname "127.0.0.1:$SOCKS" https://api.ipify.org 2>/dev/null) \
         || ip=$(curl -fsS -m 8 https://api.ipify.org 2>/dev/null) || ip='?'
-    printf '  egress %s%s%s   tor %s   warp %s   privoxy %s   sessao %s   vigia %s\n' \
-        "$CY$B" "$EGRESS" "$C0" "$t" "$w" "$p" "$o" "$s"
+    printf '  egress %s%s%s   tor %s   warp %s   privoxy %s\n' "$CY$B" "$EGRESS" "$C0" "$t" "$w" "$p"
     printf '  ip     %s\n' "$ip"
 }
 
 verificar() {
     local falta=0
     printf '\n'
-    for t in opencode tmux curl jq socat tor privoxy wgcf wireproxy python3; do
+    for t in opencode curl jq socat tor privoxy wgcf wireproxy python3; do
         if tem "$t"; then
             printf '  %s✓%s %-10s %s\n' "$GR" "$C0" "$t" "$("$t" --version 2>&1 | head -1 | cut -c1-46)"
         else
@@ -260,14 +213,15 @@ verificar() {
             falta=$((falta+1))
         fi
     done
+    printf '\n  log do opencode: %s\n' "$([ -f "$OCLOG" ] && echo ok || echo 'ainda nao existe')"
     printf '\n'
     if [ "$falta" -eq 0 ]; then printf '  %studo no lugar%s\n\n' "$GR" "$C0"; else printf '  %s%s ausente(s)%s\n\n' "$YE" "$falta" "$C0"; fi
 }
 
 case "${1:-abrir}" in
-    abrir|"")
-        if [ "${2:-}" != "" ]; then abrir "$2"; else abrir "$PWD"; fi ;;
-    __vigia) vigia ;;
+    abrir|"") abrir continuar ;;
+    novo) abrir novo ;;
+    __vigia) vigia_log ;;
     net)
         case "${2:-}" in
             warp|tor|off|proxy)
@@ -282,8 +236,8 @@ case "${1:-abrir}" in
     verify|verificar) verificar ;;
     log) tail -n 40 "$LOG" 2>/dev/null || echo "sem log" ;;
     stop)
-        [ -f "$STATE/vigia.pid" ] && kill "$(cat "$STATE/vigia.pid")" 2>/dev/null
-        tmux kill-session -t "$SESSAO" 2>/dev/null
+        touch "$STATE/parar"
+        [ -f "$STATE/oc.pid" ] && kill "$(cat "$STATE/oc.pid")" 2>/dev/null
         matar; pkill -f 'wireproxy -c' 2>/dev/null
         echo parado ;;
     espera)
@@ -295,21 +249,19 @@ case "${1:-abrir}" in
         cat <<'TXT'
 turkia — opencode infinito
 
-  turkia                 abre o opencode (warp no fundo, retomada automática)
+  turkia                 abre o opencode (retoma a ultima conversa)
+  turkia novo            comeca conversa nova
   turkia net warp|tor|off|proxy <url>
   turkia rotate          gira o IP agora
-  turkia espera 12       segundos de espera antes de mandar continue
-  turkia status          estado das rotas e da sessão
+  turkia espera 12       segundos de espera antes de retomar
+  turkia status          rotas e IP atual
   turkia verify          confere as ferramentas
-  turkia log             últimas linhas do log
-  turkia stop            fecha sessão, tor, warp
+  turkia log             o que o vigia viu
+  turkia stop            fecha tudo
 
-quando o plano gratuito bate o limite, o turkia:
-  1. interrompe o opencode
-  2. gira o IP (warp re-registra, tor faz newnym)
-  3. espera 12s
-  4. reabre a conversa com opencode -c
-  5. manda "continue"
+sem tmux: o opencode roda direto no seu terminal.
+o vigia le ~/.local/share/opencode/log/opencode.log; quando o plano bate
+o limite, ele gira o IP e reabre com: opencode -c -p continue
 TXT
         ;;
     *) printf 'comando desconhecido: %s (turkia ajuda)\n' "$1" ;;
