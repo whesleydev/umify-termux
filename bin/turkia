@@ -161,6 +161,26 @@ vigia_log() {
     done
 }
 
+# servidor de fundo do opencode fica vivo quando a TUI morre: limpa antes de abrir
+servico_limpo() {
+    local st pid
+    st=$(opencode service status 2>&1 | head -1)
+    case "$st" in
+        *running*) : ;;
+        *) return 0 ;;
+    esac
+    log "servidor de fundo ativo — reiniciando limpo"
+    opencode service stop >/dev/null 2>&1
+    for _ in $(seq 1 10); do
+        opencode service status 2>&1 | grep -qi running || return 0
+        sleep 1
+    done
+    pid=$(pgrep -f 'opencode.*(serve|service)' | head -1)
+    [ -n "${pid:-}" ] && kill -9 "$pid" 2>/dev/null
+    sleep 1
+    return 0
+}
+
 rede_ruim() {
     local agora ult
     agora=$(date +%s)
@@ -172,7 +192,8 @@ rede_ruim() {
 }
 
 abrir() {
-    local modo="${1:-continuar}"
+    local modo="${1:-novo}"
+    servico_limpo
     subir
     if ! curl -fsS -m 12 --socks5-hostname "127.0.0.1:$SOCKS" https://api.ipify.org >/dev/null 2>&1; then
         log "saida $EGRESS sem resposta"
@@ -236,7 +257,15 @@ case "${1:-abrir}" in
     abrir|"") abrir novo ;;
     novo) abrir novo ;;
     continuar|continuar-ultima) abrir continuar ;;
-    sessoes|sessions) opencode session list 2>&1 | head -30 ;;
+    sessoes|sessions) opencode session list -n 20 2>&1 | head -30 ;;
+    apagar|delete)
+        [ -z "${2:-}" ] && { printf 'uso: turkia apagar <id>   (veja em: turkia sessoes)\n'; exit 2; }
+        opencode session delete "$2" ;;
+    servico)
+        case "${2:-status}" in
+            stop|limpar) servico_limpo; opencode service status 2>&1 | head -2 ;;
+            *) opencode service status 2>&1 | head -2 ;;
+        esac ;;
     __vigia) vigia_log ;;
     net)
         case "${2:-}" in
@@ -268,6 +297,8 @@ turkia — opencode infinito
   turkia                 abre o opencode em conversa nova
   turkia continuar       retoma a ultima conversa
   turkia sessoes         lista as conversas salvas
+  turkia apagar <id>     apaga uma conversa
+  turkia servico         estado do servidor de fundo
   turkia net warp|tor|off|proxy <url>
   turkia rotate          gira o IP agora
   turkia espera 12       segundos de espera antes de retomar
