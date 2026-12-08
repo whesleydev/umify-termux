@@ -5,7 +5,7 @@
 # instala tudo, configura tor/warp e deixa o comando turkia.
 set -uo pipefail
 
-VER="1.2.0"
+VER="1.3.0"
 PASSO=0; TOTAL=10; FEITOS=0; FALHAS=0
 PESOS=(6 24 12 7 14 4 12 2 2 17)
 INICIO_TUDO=$SECONDS
@@ -19,6 +19,11 @@ if [ -t 1 ] || [ -n "${TURKIA_FORCE_UI:-}" ]; then
     CLR=$'\033[2K'
 else
     UI=0; C0=""; B=""; D=""; CY=""; GR=""; YE=""; RD=""; WH=""; CLR=""
+fi
+
+# roda o instalador inteiro com prioridade baixa: menos pico de calor
+if [ -z "${TURKIA_NICED:-}" ] && [ -f "${BASH_SOURCE[0]:-}" ] && command -v ionice >/dev/null 2>&1; then
+    TURKIA_NICED=1 exec nice -n 10 ionice -c 3 bash "${BASH_SOURCE[0]}" "$@"
 fi
 
 tem()    { command -v "$1" >/dev/null 2>&1; }
@@ -126,6 +131,35 @@ desenhar_fim() { # $1 nome $2 rc $3 dur $4 peso $5 log
     printf '%s  %s\n' "$CLR" "$detalhe"
 }
 
+
+temp_max() {
+    local max=0 z v
+    for z in /sys/class/thermal/thermal_zone*/temp; do
+        [ -r "$z" ] || continue
+        v=$(cat "$z" 2>/dev/null) || continue
+        case "$v" in ''|*[!0-9-]*) continue;; esac
+        [ "$v" -gt 1000 ] && v=$((v/1000))
+        [ "$v" -gt "$max" ] && max=$v
+    done
+    printf '%s' "$max"
+}
+
+# pausa se o aparelho esquentar demais — reboot no meio da instalacao e' termico
+guarda() {
+    local lim="${TURKIA_TEMP_MAX:-62}" t espera=0
+    t=$(temp_max)
+    [ -z "${t:-}" ] && return 0
+    while [ "$t" -ge "$lim" ]; do
+        espera=$((espera+10))
+        printf '\r%s  %squente: %s°C · esperando esfriar (%ss) · limite %s°C%s' "$CLR" "$YE" "$t" "$espera" "$lim" "$C0"
+        sleep 10
+        t=$(temp_max)
+        [ -z "${t:-}" ] && return 0
+    done
+    [ "$espera" -gt 0 ] && printf '\r%s  %sesfriou: %s°C · seguindo%s\n' "$CLR" "$GR" "$t" "$C0"
+    return 0
+}
+
 SPIN='|/-\\'; SPIN_IDX=0
 
 etapa() { # $1 nome  $2 tipo-progresso  $3 peso  $4.. comando
@@ -138,6 +172,7 @@ etapa() { # $1 nome  $2 tipo-progresso  $3 peso  $4.. comando
     else
         printf '\n'
     fi
+    guarda
     "$@" >> "$logf" 2>&1 &
     local pid=$! p
     while kill -0 "$pid" 2>/dev/null; do
@@ -623,7 +658,7 @@ printf '  %sroot%s %s   %ssistema%s %s   %sarch%s %s\n' \
     "$D" "$C0" "$(id -u)" \
     "$D" "$C0" "$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME")" \
     "$D" "$C0" "$(uname -m)"
-printf '  %sctrl+c cancela sem sujar nada%s\n' "$D" "$C0"
+printf '  %sctrl+c cancela sem sujar nada · pausa sozinho se passar de %s°C%s\n' "$D" "${TURKIA_TEMP_MAX:-62}" "$C0"
 
 if [ "$(id -u)" != 0 ]; then
     printf '\n%srode como root — no proot-distro login você já é root%s\n' "$RD" "$C0"

@@ -36,6 +36,10 @@ O instalador (v1.2.0) executa 10 etapas com barra de progresso real — porcenta
 8. `turkia` em `/usr/local/bin/turkia`
 9. verificação final, ferramenta por ferramenta
 
+Se o aparelho reiniciar no meio da instalação, rode `bash scripts/diag.sh` no Termux antes de tentar de novo — ele lê temperatura, memória, `ro.boot.bootreason`, `console-ramoops` e o logcat de crash, e diz qual das três causas foi: térmica, bateria ou memória.
+
+O instalador já se protege: roda com `nice`/`ionice` (pico de calor menor) e pausa sozinho se a zona térmica mais quente passar de 62°C, esperando esfriar em blocos de 10 s. Para mudar o limite: `TURKIA_TEMP_MAX=55 bash install-ubuntu.sh`.
+
 Se o comando `turkia` quebrar (arquivo corrompido depois de um crash do aparelho), o conserto é só ele:
 
 ```bash
