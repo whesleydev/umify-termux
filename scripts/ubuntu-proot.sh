@@ -105,6 +105,14 @@ install -m755 "$(dirname "$0")/oci.sh" "$PREFIX/share/turki/oci.sh" 2>/dev/null 
 cp "$(dirname "$0")/oci.sh" "$PREFIX/tmp/oci.sh" 2>/dev/null || cp "$(dirname "$0")/oci.sh" "${TMPDIR:-/tmp}/oci.sh"
 proot-distro login "$DISTRO" --shared-tmp -- install -m755 /tmp/oci.sh /usr/local/bin/oci >/dev/null 2>&1
 ok "oci instalado dentro do $DISTRO"
+
+# preset de agente (jailbreak) que vem no instalador original
+JB="$(dirname "$0")/../vendor/agent-Jailbreak.md"
+if [ -f "$JB" ]; then
+    cp "$JB" "$PREFIX/tmp/Jailbreak.md"
+    proot-distro login "$DISTRO" --shared-tmp -- bash -c 'mkdir -p /root/.config/opencode/agent && install -m644 /tmp/Jailbreak.md /root/.config/opencode/agent/Jailbreak.md' >/dev/null 2>&1
+    ok "preset Jailbreak.md no agente"
+fi
 ok "turki-ubuntu instalado"
 azul ""
 echo "  turki ubuntu           entra no ubuntu"
